@@ -1,5 +1,5 @@
 // Opens the app without a signal. Network first, so updates show up; saved copy if offline.
-const C='workout-v2',V='coach-voice',FILES=['./','index.html','app.js','data.js','voice.js','manifest.webmanifest','icon-180.png','icon-512.png'];
+const C='workout-v3',V='coach-voice',FILES=['./','index.html','app.js','data.js','voice.js','music.js','manifest.webmanifest','icon-180.png','icon-512.png'];
 addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>skipWaiting())));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('workout-')&&n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 addEventListener('fetch',e=>{

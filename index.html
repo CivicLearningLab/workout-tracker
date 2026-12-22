@@ -73,6 +73,8 @@ nav button[aria-current=page]{color:var(--ink);box-shadow:inset 0 4px var(--ink)
 #rl .logs{display:flex;gap:10px 18px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 #rl label{font-size:14px;display:block;text-align:center}
 #rl b{display:block;text-align:center}
+#mu{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px}#mn{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mu button{white-space:nowrap}
+.song{display:flex;gap:12px;align-items:center;padding:4px 0}.song label{flex:1;display:flex;gap:12px;align-items:center;cursor:pointer}.song input{width:22px;min-height:22px;flex:none;accent-color:var(--ink)}.song small{display:block;color:var(--mid);font-size:14px}
 .ctl{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;margin-top:auto!important;padding-block:12px 10px;position:sticky;bottom:0;background:inherit}
 .ctl button{min-height:64px;font:800 22px var(--head)}
 .ctl .main{font-size:28px}
@@ -95,7 +97,7 @@ fieldset{border:0;padding:0;margin:24px 0 0}legend{font:800 23px var(--head);pad
 .opt{display:flex;gap:12px;padding:10px 0;align-items:flex-start;cursor:pointer}.opt input{width:22px;min-height:22px;flex:none;accent-color:var(--ink);margin:2px 0 0}
 .opt small{display:block;color:var(--mid);font-size:14px;line-height:1.4}
 #toast{position:fixed;inset:auto 16px 76px;margin:auto;max-width:420px;background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;z-index:9}
-#toast[hidden],#run[hidden],nav[hidden],claude-header[hidden]{display:none}
+#toast[hidden],#mu[hidden],#run[hidden],nav[hidden],claude-header[hidden]{display:none}
 #run:not([hidden])~#toast{inset:64px 16px auto}
 #run[data-p=reset] #rc{display:none}#run[data-p=reset] #disc{width:min(44vw,23vh,240px)!important}
 #rl .step{gap:2px}#rl .logs{margin-bottom:4px;flex-wrap:nowrap;gap:12px}#rl .logs .step button{width:44px}#rl .logs input{width:60px}#rl>b{margin-top:12px}
@@ -110,12 +112,12 @@ body,#run{padding-top:env(safe-area-inset-top)}.ctl{padding-bottom:max(10px,env(
   <div class="rt"><span id="rg"></span><button data-a="end">End</button></div>
   <h1 id="rh"></h1><p id="rs"></p>
   <svg id="disc" viewBox="0 0 200 200" role="timer" aria-label="Time left"><circle class="pl" cx="100" cy="100" r="99"/><circle class="gr" cx="100" cy="100" r="78"/><circle class="tr" cx="100" cy="100" r="89"/><circle class="pr" cx="100" cy="100" r="89" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 100 100)"/><text id="dt" x="100" y="58" font-size="19"></text><text id="dn" x="100" y="128" font-size="84"></text><text id="db" x="100" y="156" font-size="21"></text></svg>
-  <p id="rc" aria-live="polite"></p><div id="rl"></div><p id="ra" class="warn" role="status"></p><p id="rw" class="warn"></p>
+  <p id="rc" aria-live="polite"></p><div id="mu" hidden><button data-a="muted" id="mb"></button><span id="mn"></span><button data-a="song">Next song</button></div><div id="rl"></div><p id="ra" class="warn" role="status"></p><p id="rw" class="warn"></p>
   <div class="ctl"><button data-a="back">Back</button><button class="main" data-a="pause" id="pz">Pause</button><button data-a="next">Skip</button></div>
   <div class="strip" id="st" aria-hidden="true"></div>
 </section>
 <div id="toast" hidden role="status"></div>
 <dialog id="dlg"><h2>End this workout?</h2><p class="muted" id="dm"></p><button class="main" data-a="endsave">Save what I did</button><button data-a="endkeep">Keep going</button><button data-a="enddrop">Discard it</button></dialog>
 <script>window.HOSTED=1;navigator.serviceWorker?.register("sw.js").catch(()=>{});navigator.storage?.persist?.().catch(()=>{})</script>
-<script src="data.js"></script><script src="voice.js"></script><script src="app.js"></script>
+<script src="data.js"></script><script src="voice.js"></script><script src="music.js"></script><script src="app.js"></script>
 </body></html>

@@ -40,7 +40,7 @@ const showSync=()=>{const e=$('sy');if(e)e.textContent=syncText()};
 const quietDraw=()=>{if(view!=='edit'&&!live()&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))draw()};
 
 /* ---------- data helpers ---------- */
-const P=()=>({coach:'full',voice:'coach',vol:.8,mix:true,dist:'mi',unit:'lb',bar:null,...S.prefs.main});
+const P=()=>({coach:'full',voice:'coach',vol:.8,music:'app',mvol:.5,skip:{},dist:'mi',unit:'lb',bar:null,...S.prefs.main});
 const setP=o=>put('prefs',{...S.prefs.main,id:'main',...o});
 const inc=()=>P().unit==='kg'?2.5:5,barW=()=>P().bar??(P().unit==='kg'?20:45);
 const workouts=()=>{const m={};STARTERS.forEach(w=>m[w.id]=w);Object.assign(m,S.workouts);return Object.values(m).filter(w=>!w.del)};
@@ -82,7 +82,7 @@ workouts(){const w=cur();if(!w)return`<div class="wrap"><h1>No workouts yet</h1>
  <div><button data-a="new" style="margin-top:16px">New workout</button></div></div>`},
 setup(){const w=cur();return`<div class="wrap"><button data-a="tab" data-v="workouts">Back</button><h1 style="margin-top:14px">${noLoad(w)?'Before you start':"Today's weights"}</h1><p class="muted" style="margin-top:6px">${w.care?`${noLoad(w)?'No weights needed. ':''}Keep every move easy and stop before it hurts. Skip any move that makes the pain sharper. This is general guidance, not a diagnosis.</p><p style="margin-top:12px"><b>Do not exercise, and get emergency care,</b> for numbness around your groin, new trouble with your bladder or bowels, or new leg weakness. Call a doctor for a fever, pain running down your leg, or pain that is getting worse or lasts more than two weeks.`:w.easy?`One light dumbbell or kettlebell is enough, about ${P().unit==='kg'?'2 to 7 kilos':'5 to 15 pounds'}. Leave a weight blank to use none. It should feel easy, like a 3 or 4 out of 10. Skip any move that hurts sharply. Dark urine or bad swelling after hard training means see a doctor that day.`:'Total weight including the bar. You can change it between sets, or leave it blank.'}</p>
  ${w.groups.map((g,i)=>`<div class="tag ${col(i)}"><h3>${esc(g.n)}</h3></div>${[...new Set(g.ex)].map(x=>bare(x)?`<div class="load"><div><b>${esc(ex(x).n)}</b><small>${esc(ex(x).intro)}</small></div></div>`:loadRow(x,plan[x])).join('')}`).join('')}
- <p style="margin:22px 0 12px">Before you start: play your music, turn silent mode off, and ${HOSTED&&'wakeLock' in navigator?'keep this app open. Your screen stays on during the workout. If it cannot, a warning shows under the timer.':`set your phone's Auto-Lock to Never (Settings, Display &amp; Brightness). If the screen locks, the calls stop.`} <a href="https://music.amazon.com" target="_blank" rel="noopener">Open Amazon Music</a></p>
+ <p style="margin:22px 0 12px">Before you start: ${P().music==='own'?'play your music, turn silent mode off,':'turn your volume up'} and ${HOSTED&&'wakeLock' in navigator?'keep this app open. Your screen stays on during the workout. If it cannot, a warning shows under the timer.':`set your phone's Auto-Lock to Never (Settings, Display &amp; Brightness). If the screen locks, the calls stop.`} ${P().music==='app'?'Music plays by itself and gets quieter when the coach talks.':''}</p>
  <div class="row"><button data-a="test">Test the sound</button></div></div><button class="main start" style="margin-top:20px" data-a="go">Start workout</button>`},
 progress(){const ss=sessions(),by={};[...ss].reverse().forEach(s=>s.log.forEach(e=>{if(e.w!=null&&e.reps>0)(by[e.x]??={n:e.n,u:s.unit,a:{}}).a[s.id]=Math.max(by[e.x].a[s.id]||0,e.w)}));
  if(!ss.length)return`<div class="wrap"><h1>Your lifts will build up here</h1><p class="muted" style="margin:10px 0 18px;max-width:55ch">Finish a workout and every set is logged with its weight and reps. Then you can compare your first, best and latest weight for each lift.</p><button class="main" data-a="tab" data-v="workouts">Go to workouts</button></div>`;
@@ -93,7 +93,8 @@ sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="$
  return`<div class="wrap" style="max-width:680px"><h1>Sound and setup</h1>
  <fieldset><legend>Coaching</legend>${o('coach','full','Full coaching','Calls every change, explains how to do each exercise before its first set, and gives a form cue during each set.')}${o('coach','short','Calls only','Says what is next and when to go. No explanations or form tips.')}${o('coach','none','Beeps only','No voice.')}</fieldset>
  <fieldset><legend>Voice</legend>${o('voice','coach','Coach voice','Recorded, so it sounds more natural. The device voice fills in for your own exercises, or if a recording cannot load.')}${o('voice','phone','Device voice','The voice built into your phone or computer.')}${tts?o('voice','claude','Claude voice','Needs a connection and may start a beat late.'):''}</fieldset>
- <fieldset><legend>Music</legend>${o('mix','true','Play alongside my music','Start Amazon Music first. Silent mode on the phone mutes the beeps.')}${o('mix','false','Take over the sound','Beeps play in silent mode too, but your music will probably pause.')}</fieldset>
+ <fieldset><legend>Music</legend>${o('music','app','Built-in music','Upbeat songs on lifting days and calmer ones on recovery days. It gets quieter when the coach talks.')}${o('music','own','My own music','Start it in your music app first. Silent mode on the phone mutes the beeps.')}${o('music','off','No music','Just the coach and the beeps.')}
+ ${p.music==='app'?`<label class="muted" for="mvol" style="display:block;margin-top:12px">Music volume</label><input type="range" id="mvol" min="0.05" max="1" step="0.05" value="${p.mvol}"><details style="margin-top:8px"><summary><b>Songs</b><br><span class="muted">Uncheck any you do not like</span></summary>${[['Lifting days',0],['Recovery days',1]].map(([h,e])=>`<h3 style="margin-top:14px">${h}</h3>${TRACKS.filter(t=>!!t.easy===!!e).map(t=>`<div class="song"><label><input type="checkbox" data-song="${t.id}" ${p.skip[t.id]?'':'checked'}><span>${esc(t.n)}<small>${esc(t.by)}</small></span></label><button data-a="hear" data-id="${t.id}">Play</button></div>`).join('')}`).join('')}</details>`:''}</fieldset>
  <fieldset><legend>Beep volume</legend><input type="range" id="vol" aria-label="Beep volume" min="0" max="1" step="0.1" value="${p.vol}"></fieldset>
  <button data-a="test" class="main" style="margin-top:12px">Test the sound</button>
  <fieldset><legend>Weights</legend>${o('unit','lb','Pounds','Buttons step by 5.')}${o('unit','kg','Kilograms','Buttons step by 2.5.')}<label class="muted" for="bar">Bar weight</label><input id="bar" inputmode="decimal" value="${barW()}" style="max-width:120px;display:block"></fieldset>
@@ -138,7 +139,7 @@ function loadRow(x,w){const l=last(x);return`<div class="load"><div><b>${esc(ex(
 const stepper=(k,v,l)=>`<div class="step"><button data-a="dec" data-k="${esc(k)}" aria-label="Less">−</button><input id="s-${esc(k)}" data-s="${esc(k)}" inputmode="decimal" aria-label="${esc(l)}" value="${v??''}"><button data-a="inc" data-k="${esc(k)}" aria-label="More">+</button></div>`;
 function sessionForm(s){const by={};s.log.forEach((e,i)=>(by[e.x]??=[]).push([e,i]));return Object.values(by).map(a=>`<b>${esc(a[0][0].n)}</b><div class="sets">${a.map(([e,i])=>`<span>${bare(e.x)&&e.w==null?'':`<input id="${esc(s.id)}-${i}-w" aria-label="Weight, set ${e.r+1}" inputmode="decimal" data-f="sw" data-id="${esc(s.id)}" data-i="${i}" value="${e.w??''}" placeholder="${esc(s.unit)}"><b>×</b>`}<input id="${esc(s.id)}-${i}-r" aria-label="Reps, set ${e.r+1}" inputmode="numeric" data-f="sr" data-id="${esc(s.id)}" data-i="${i}" value="${e.reps}"></span>`).join('')}</div>`).join('')+`<label>Notes<textarea id="${esc(s.id)}-n" rows="2" data-f="sn" data-id="${esc(s.id)}">${esc(s.note)}</textarea></label>`}
 function draw(top){$('app').innerHTML=V[view]();const t=['runs','progress','sound'].includes(view)?view:'workouts';document.querySelectorAll('#nav button').forEach(b=>b.dataset.v===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(top)scrollTo(0,0)}
-function go(v){view=v;const h=['runs','progress','sound'].includes(v)?'#'+v:'#workouts';if(location.hash!==h)try{history.replaceState(null,'',h)}catch{}draw(true)}
+function go(v){if(v!=='sound'&&v!=='setup'&&v!=='done')endPreview();view=v;const h=['runs','progress','sound'].includes(v)?'#'+v:'#workouts';if(location.hash!==h)try{history.replaceState(null,'',h)}catch{}draw(true)}
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(V[h]&&!live()&&h!==view)go(h)});
 let undo=null,tt;
 function toast(m,u){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">Undo</button>':''}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)}
@@ -146,10 +147,10 @@ function toast(m,u){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<but
 /* ---------- sound ---------- */
 let ac,tts=null,sayId=0;const raws={},bufs={};
 window.claude?.use('tts').then(t=>{tts=t;if(t&&view==='sound')quietDraw()}).catch(()=>{});
-const setSession=()=>{try{if(navigator.audioSession)navigator.audioSession.type=P().mix?'ambient':'playback'}catch{}};
+const setSession=()=>{try{if(navigator.audioSession)navigator.audioSession.type=P().music==='own'?'ambient':'playback'}catch{}};
 const resume=()=>{try{ac.resume().catch(()=>{})}catch{}};
 // The only place the audio context is made. Anything that keeps playing (not one-off cues) must restart on the new one here.
-function newAudio(){const old=ac;ac=new(window.AudioContext||window.webkitAudioContext)();ac.onstatechange=()=>{if(ac?.state!=='running'&&live()&&!run?.paused)heal()};try{old?.close().catch(()=>{})}catch{}}
+function newAudio(){const old=ac;ac=new(window.AudioContext||window.webkitAudioContext)();ac.onstatechange=()=>{if(ac?.state!=='running'&&live()&&!run?.paused)heal()};try{Music.use(ac)}catch{}try{old?.close().catch(()=>{})}catch{}}
 function wakeAudio(){setSession();try{if(!ac)newAudio();if(ac.state!=='running')resume()}catch{}}
 // iPhones cut the sound when you leave the app. On return the context may stay stopped, or say "running" while its clock stands still.
 // heal() restarts it, then repeats what was missed. If the phone wants a tap first, a note asks for one and any tap brings the sound back.
@@ -175,7 +176,8 @@ function beep(f,len,at=0,v=1){if(!ac||!P().vol)return;try{const t=ac.currentTime
 const snd={go(){beep(1175,.6)},rest(){beep(520,.22);beep(390,.35,.26)},tick(){beep(880,.12)},swap(){beep(780,.15);beep(1040,.25,.18)},done(){[523,659,784,1047].forEach((f,i)=>beep(f,i>2?.7:.18,i*.2))}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let node,talking=false;
-function hush(){sayId++;talking=false;try{speechSynthesis.cancel();speechSynthesis.resume()}catch{}try{tts?.stop()}catch{}try{node?.stop()}catch{}}
+const setTalking=v=>{talking=v;Music.duck(v)};
+function hush(){sayId++;setTalking(false);try{speechSynthesis.cancel();speechSynthesis.resume()}catch{}try{tts?.stop()}catch{}try{node?.stop()}catch{}}
 // Recorded lines: 'deadlift.how' is the line "how" in clips/deadlift.mp3. voice.js says where each line sits in its file.
 const line=k=>{if(!k||P().voice!=='coach'||typeof VOICE==='undefined')return;const i=k.indexOf('.'),f=k.slice(0,i),at=VOICE[f]?.at[k.slice(i+1)];return at&&{f,at}};
 const getFile=f=>raws[f]??=fetch('clips/'+f+'.mp3?v='+VOICE[f].v).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(e=>{delete raws[f];throw e});
@@ -195,14 +197,21 @@ function unlock(){if(unlocked||P().voice!=='coach'||P().coach==='none')return;un
 // parts: [text, line key?, 1 = leave it out if the coach voice has no recording]. A new call always replaces the one speaking.
 const heard=parts=>parts.filter(([t,k,opt])=>t&&!(opt&&P().voice==='coach'&&!line(k)));
 const secs=parts=>heard(parts).reduce((a,[t,k])=>a+(line(k)?.at[1]??t.length/13)+.1,0);
-async function say(...parts){hush();if(P().coach==='none')return;const me=sayId;talking=true;if(!first)await wait(80);first=false;
+async function say(...parts){hush();if(P().coach==='none')return;const me=sayId;setTalking(true);if(!first)await wait(80);first=false;
   const q=[];for(const[t,k]of heard(parts)){const u=line(k);if(!u&&q.length&&!q[q.length-1][1])q[q.length-1][0]+=' '+t;else q.push([t,u])}
   for(let i=0;i<q.length;i++){let[t,u]=q[i];if(me!==sayId)return;if(u&&await clip(u,me))continue;if(me!==sayId)return;
     if(u){t=q.slice(i).map(p=>p[0]).join(' ');i=q.length} // a recording would not load, so the device voice says the rest
     if(P().voice==='claude'&&tts){try{await tts.speak(t,{language:'en',rate:1.05});continue}catch{if(me!==sayId)return}}
     await phone(t)}
-  if(me===sayId)talking=false}
+  if(me===sayId)setTalking(false)}
 let first=true; // the first device-voice line is not delayed, so it still counts as inside the tap
+
+/* ---------- music ---------- */
+const calm=w=>!!(w.easy||w.care),tuneIn=()=>Music.set({vol:P().mvol,skip:P().skip});
+function playMusic(){tuneIn();if(P().music==='app'&&run&&!run.paused&&!run.mute)Music.play(calm(run.w));showMusic()}
+function showMusic(){$('mu').hidden=P().music!=='app';$('mb').textContent=run?.mute?'Music on':'Music off';$('mn').textContent=run?.mute?'':Music.now?.n||''}
+Music.onchange(()=>{showMusic();if(view==='sound')document.querySelectorAll('[data-a=hear]').forEach(b=>b.textContent=Music.only===b.dataset.id?'Stop':'Play')});
+let testing;const endPreview=()=>{clearTimeout(testing);if(!live()&&Music.on)Music.stop()};
 
 /* ---------- running a workout ---------- */
 let list=[],lock=null,lastTick=0,checked=0,drawn=-1;
@@ -219,8 +228,8 @@ const explain=(head,j,left)=>{const x=list[j].x,e=ex(x),how=[e.how,x+'.how'];if(
   return[...head,e.how&&secs([...head,how])+3.5<=left?how:[e.intro,x+'.intro']]};
 const cueOf=s=>{const c=ex(s.x).cues;return c.length?c[s.r%c.length]:''};
 async function stayAwake(){if(!run||run.paused)return;try{lock=await navigator.wakeLock.request('screen');$('rw').textContent=''}catch{if(document.visibilityState==='visible')$('rw').textContent='Your screen may lock and stop the sound. Set Auto-Lock to Never.'}}
-function openRun(){list=steps(run.w);$('run').hidden=false;$('nav').hidden=$('top').hidden=true;drawn=-1;$('st').innerHTML=list.map(s=>`<i class="${s.k==='work'?'':'r'}" style="flex:${s.d}"></i>`).join('');paint()}
-function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();list=steps(w);lastTick=checked=Date.now();unlock();loadVoice(w);run.endAt=Date.now()+list[0].d*1000;openRun();announce();stayAwake();saveRun()}
+function openRun(){list=steps(run.w);$('run').hidden=false;$('nav').hidden=$('top').hidden=true;drawn=-1;showMusic();$('st').innerHTML=list.map(s=>`<i class="${s.k==='work'?'':'r'}" style="flex:${s.d}"></i>`).join('');paint()}
+function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();endPreview();list=steps(w);lastTick=checked=Date.now();unlock();loadVoice(w);run.endAt=Date.now()+list[0].d*1000;openRun();playMusic();announce();stayAwake();saveRun()}
 function announce(){const s=list[run.i],n=nextWork(run.i);
   if(s.k==='work'){snd.go();say(w$('Go.','go'),...repsP(s))}
   else if(s.k==='rest'){snd.rest();say(...explain([w$('Rest. Next up:','rest'),...nextP(n)],n,s.d))}
@@ -242,7 +251,7 @@ function step(d,quiet){const s=list[run.i];if(d>0)logSet(run.i);
   const base0=quiet?run.endAt:Date.now();run.endAt=base0+list[i].d*1000;run.remain=list[i].d*1000;
   if(!quiet){lastTick=Date.now();paint();if(!run.paused)announce();else hush()}saveRun();return true}
 function tick(){if(!run||run.paused||!live())return;const now=Date.now(),was=(run.endAt-lastTick)/1000,gap=now-lastTick;
-  if(gap>300000){run.remain=Math.max(1000,run.endAt-lastTick);run.paused=true;lastTick=now;hush();saveRun();paint();toast('Paused, because you were away for over five minutes');return}
+  if(gap>300000){run.remain=Math.max(1000,run.endAt-lastTick);run.paused=true;lastTick=now;hush();Music.pause();saveRun();paint();toast('Paused, because you were away for over five minutes');return}
   run.ms+=gap;lastTick=now;let moved=false;
   while(now>=run.endAt){if(!step(1,true))return;moved=true}
   if(moved){paint();if(!kicking||dead)announce()}else{if(!kicking||dead)events(list[run.i],was,(run.endAt-now)/1000);clock()}
@@ -270,8 +279,8 @@ function finish(){hush();const log=Object.keys(run.log).map(Number).sort((a,b)=>
   if(log.length){const s={id:uid(),at:Date.now(),wid:run.w.id,name:run.w.name,secs:Math.round(run.ms/1000),unit:P().unit,log,note:''};put('sessions',s);doneId=s.id;sel=s.wid}
   if(all){snd.done();say(w$('Workout complete. Great work.','done'))}
   closeRun(log.length?'done':'workouts')}
-function closeRun(v){run=null;for(const f in bufs)if(f!=='words')delete bufs[f];saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
-function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=checked=Date.now();run.endAt=Date.now()+run.remain;stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();try{lock?.release()}catch{}}saveRun();paint()}
+function closeRun(v){run=null;Music.stop(3);for(const f in bufs)if(f!=='words')delete bufs[f];saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
+function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=checked=Date.now();run.endAt=Date.now()+run.remain;playMusic();stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();Music.pause();try{lock?.release()}catch{}}saveRun();paint()}
 const back=()=>{if(document.visibilityState!=='visible')return;heal(true);if(live()){stayAwake();tick()}};
 document.addEventListener('visibilitychange',back);addEventListener('pageshow',e=>{if(e.persisted)back()});
 
@@ -283,8 +292,10 @@ function setStep(k,v){const[t,id]=[k.slice(0,k.indexOf(':')),k.slice(k.indexOf('
   if(live()){saveRun();paint()}}
 const saveEd=()=>{delete ed.idea;put('workouts',clone(ed))};
 const A={
-tab:d=>go(d.v),pick(d){sel=d.id;go('workouts')},setup(){const w=cur();sel=w.id;plan={};w.groups.forEach(g=>g.ex.forEach(x=>{const l=last(x);if(l)plan[x]=l.w}));fetchVoice(w);go('setup')},
-go:begin,test(){wakeAudio();unlock();snd.go();say(w$('Core tight, chest up. This is your coach. You should still hear your music.','test'))},
+tab:d=>go(d.v),pick(d){sel=d.id;go('workouts')},setup(){const w=cur();sel=w.id;plan={};w.groups.forEach(g=>g.ex.forEach(x=>{const l=last(x);if(l)plan[x]=l.w}));fetchVoice(w);if(P().music==='app'){tuneIn();Music.ready(calm(w))}go('setup')},
+go:begin,song(){if(run&&!run.paused&&!run.mute)Music.next()},muted(){run.mute=!run.mute;if(run.mute)Music.pause();else playMusic();showMusic();saveRun()},
+hear(d){const stop=Music.only===d.id;endPreview();if(stop)return;wakeAudio();tuneIn();Music.preview(d.id)},
+test(){wakeAudio();unlock();if(P().music==='app'&&!live()){endPreview();tuneIn();Music.play(false);testing=setTimeout(endPreview,12000)}snd.go();say(w$('Core tight, chest up. This is your coach. You should still hear your music.','test'))},
 edit(d){ed=clone(wk(d.id));go('edit')},dup(d){ed=clone(wk(d.id));ed.id=uid();ed.name+=' copy';saveEd();sel=ed.id;go('edit')},
 new(){ed=clone(STARTERS[0]);ed.id=uid();ed.name='New workout';saveEd();sel=ed.id;go('edit')},edone(){sel=ed.id;go('workouts')},
 wdel(){const w=clone(ed);put('workouts',{...clone(ed),del:true});sel=null;go('workouts');toast('Workout deleted',()=>{put('workouts',w);sel=w.id;go('workouts')})},
@@ -312,13 +323,16 @@ restore(){const i=document.createElement('input');i.type='file';i.accept='.json,
   saveLocal();draw();toast(n?'Backup restored':'Everything in that backup is already here')}catch{toast('That file is not a workout backup')}};i.click()},
 copy(){const q=v=>/[\t\n"]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const t=['Date\tWorkout\tGroup\tExercise\tRound\tWeight\tUnit\tReps\tTarget\tNotes',...sessions().flatMap(s=>s.log.map(e=>[new Date(s.at).toLocaleDateString(),s.name,e.g,e.n,e.r+1,e.w??'',s.unit,e.reps,e.t,s.note||''].map(q).join('\t')))].join('\n');navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste it into a spreadsheet.'),()=>toast('Copying was blocked in this view'))}
 };
+const quietDrawNow=()=>{const y=scrollY,f=document.activeElement?.id;draw();scrollTo(0,y);if(f)$(f)?.focus({preventScroll:true})};
 const reEd=()=>{saveEd();const y=scrollY;draw();scrollTo(0,y)};
 function bump(k,d){const i=document.querySelector(`[data-s="${CSS.escape(k)}"]`),rep=k.startsWith('lr:'),x=k.startsWith('w:')?k.slice(2):!rep&&list[k.slice(3)].x;
   let v=num(i.value,0,2000);v=v==null?(rep?0:ex(x).bar?barW():inc()):Math.max(0,v+d*(rep?1:inc()));i.value=v;setStep(k,v)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a]?.(b.dataset,b)});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.s){const v=num(t.value,0,2000);t.value=v??'';setStep(d.s,v);return}
-  if(t.type==='radio'){setP({[t.name]:t.name==='mix'?t.value==='true':t.value,...(t.name==='unit'?{bar:null}:{})});if(t.name==='unit')$('bar').value=barW();if(t.name==='mix')wakeAudio();return}
+  if(t.type==='radio'){setP({[t.name]:t.value,...(t.name==='unit'?{bar:null}:{})});if(t.name==='unit')$('bar').value=barW();if(t.name==='music'){endPreview();wakeAudio();quietDrawNow()}return}
+  if(d.song){const k={...P().skip};if(t.checked)delete k[d.song];else k[d.song]=1;setP({skip:k});tuneIn();return}
+  if(t.id==='mvol'){setP({mvol:+t.value});tuneIn();return}
   if(t.id==='vol'){setP({vol:+t.value});wakeAudio();snd.tick();return}
   if(t.id==='bar'){setP({bar:num(t.value,0,100)});t.value=barW();return}
   if(!d.f)return;
