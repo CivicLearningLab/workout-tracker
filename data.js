@@ -120,15 +120,15 @@ const STARTERS=[
 // reps on a group = moves that need a different count than the round's.
 const DAILY=(()=>{
   const A3=[{w:50,r:40,reps:12},{w:45,r:40,reps:10},{w:40,r:35,reps:8}],A2=[{w:45,r:35,reps:12},{w:40,r:30,reps:10}],E=reps=>[{w:50,r:25,reps},{w:50,r:20,reps}];
-  const reps={stepup:[6,5,4],bridgehold:[6,6,5],clamshell:[4,4],ohhold:[2,2],neckiso:[4,4],balance:[2,2],breathe:[4,4],openbook:[3,3],march:[6,5,4]};
-  const g=(n,rounds,...ex)=>({n,ex,rounds,reps}),end=()=>({...g('Finish',[{w:60,r:25,reps:6}],'neckiso','wallslide','hipcircle','balance'),end:1});
-  const p=(name,a,b,...more)=>({name,reset:60,groups:[g('Strength',A3,...a),g('Build',A2,...b),end()],more:[g('Strength',A3,...more[0]),g('Build',A3,...more[1])]});
+  const reps={stepup:[6,5,4],bridgehold:[6,6,5],clamshell:[4,4],ohhold:[2,2],neckiso:[4,4],balance:[2,2],breathe:[4,4],shortfoot:[3,3],openbook:[3,3],march:[6,5,4]};
+  const g=(n,rounds,...ex)=>({n,ex,rounds,reps}),end=x=>({...g('Finish',[{w:60,r:25,reps:6}],'neckiso','wallslide',x,'balance'),end:1}); // balance closes every strength day
+  const p=(name,finish,a,b,...more)=>({name,reset:60,groups:[g('Strength',A3,...a),g('Build',A2,...b),end(finish)],more:[g('Strength',A3,...more[0]),g('Build',A3,...more[1])]});
   return{
-  p1:p('Thighs and shoulders',['boxsquat','press'],['row','floorpress'],['rdl','lateral'],['hammer','shrug']),
-  p2:p('Hamstrings and chest',['rdl','floorpress'],['curl','slowcalf'],['boxsquat','row'],['press','hammer']),
-  p3:p('Knees and back',['stepup','row'],['press','hammer'],['bridgehold','floorpress'],['lateral','shrug']),
-  e1:{name:'Neck and shoulders',reset:30,groups:[g('Neck',E(5),'necknod','neckiso'),g('Shoulders',E(6),'extrot','scaption'),g('Reach',E(8),'wallpush','ohhold'),g('Loosen',E(6),'wallslide','breathe')]},
-  e2:{name:'Knees, hips and balance',reset:30,groups:[g('Knees',E(5),'wallsit','slowcalf'),g('Hips',E(6),'bridgehold','clamshell'),g('Balance',E(5),'balance','neckiso'),g('Loosen',E(5),'hipcircle','kneerock')]},
+  p1:p('Thighs and shoulders','hipcircle',['boxsquat','press'],['row','floorpress'],['rdl','lateral'],['hammer','shrug']),
+  p2:p('Hamstrings and chest','shortfoot',['rdl','floorpress'],['curl','slowcalf'],['boxsquat','row'],['press','hammer']),
+  p3:p('Knees and back','shortfoot',['stepup','row'],['press','hammer'],['bridgehold','floorpress'],['lateral','shrug']),
+  e1:{name:'Neck and shoulders',reset:30,groups:[g('Neck',E(5),'necknod','neckiso'),g('Shoulders',E(6),'extrot','scaption'),g('Reach',E(8),'wallpush','ohhold'),g('Balance',E(6),'balance','wallslide')]},
+  e2:{name:'Knees, feet and balance',reset:30,groups:[g('Knees',E(5),'wallsit','slowcalf'),g('Hips',E(6),'bridgehold','clamshell'),g('Balance',E(6),'balance','shortfoot'),g('Loosen',E(5),'hipcircle','toespread')]},
   e3:{name:'Knees, hips and balance',reset:30,groups:[g('Knees',E(6),'wallsit','pelvtilt'),g('Hips',E(6),'easybridge','clamshell'),g('Balance',E(5),'balance','lyingmarch'),g('Loosen',E(5),'hipcircle','kneerock')]}, // no arm or neck work
   c1:{name:'Calm and steady',reset:30,groups:[g('Loosen',E(6),'breathe','pelvtilt'),g('Steady',E(6),'kneesqueeze','lyingmarch'),g('Hips',E(6),'easybridge','clamshell')]},
   core:[{...g('Core',[{w:40,r:25,reps:5},{w:35,r:15,reps:4},{w:30,r:10,reps:4}],'deadbug','march','pelvtilt','bridgehold'),reps:{march:[6,5,4]}}],
