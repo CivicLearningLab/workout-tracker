@@ -52,7 +52,7 @@ const many=(n,w)=>n+' '+w+(n===1?'':'s');
 const day=t=>new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 function steps(w){const o=[];w.groups.forEach((g,gi)=>g.rounds.forEach((r,ri)=>g.ex.forEach((x,xi)=>{
   if(!o.length)o.push({k:'ready',d:w.ready||20,g:0});
-  o.push({k:'work',d:r.w,g:gi,r:ri,x,reps:r.reps});
+  o.push({k:'work',d:r.w,g:gi,r:ri,x,reps:ex(x).time?1:g.reps?.[x]?.[ri]??r.reps});
   const endG=ri===g.rounds.length-1&&xi===g.ex.length-1;
   if(endG){if(gi<w.groups.length-1)o.push({k:'reset',d:Math.max(5,w.reset),g:gi+1})}
   else if(r.r>0)o.push({k:'rest',d:r.r,g:gi});
@@ -67,11 +67,11 @@ const side=x=>ex(x).side?' each side':'';
 const amt=w=>w==null?'':w+' '+P().unit;
 
 /* ---------- views ---------- */
-let view='workouts',sel=null,plan={},ed=null,doneId=null;
+let view='today',sel=null,plan={},ed=null,doneId=null;
 const live=()=>!$('run').hidden;
 const col=i=>'c'+i%5;
 function flag(w){return`<div class="flag">${w.groups.map((g,i)=>{const m=Math.max(...g.rounds.map(r=>r.w));return`<div class="${col(i)}"><h2>${esc(g.n)}</h2>${g.ex.map(x=>`<p>${esc(ex(x).n)}</p>`).join('')}<div class="bars" title="${g.rounds.map(r=>r.w+' seconds, '+r.reps+' reps').join('; ')}">${g.rounds.map(r=>g.ex.map(()=>`<i style="height:${r.w/m*100}%"></i>`).join('')).join('')}</div></div>`}).join('')}</div>`}
-const cur=()=>wk(sel)||wk(sessions().find(s=>!wk(s.wid)?.easy&&!wk(s.wid)?.care&&!wk(s.wid)?.burn)?.wid)||workouts()[0];
+const cur=()=>wk(sel)||wk(sessions().find(s=>wk(s.wid)&&!wk(s.wid)?.easy&&!wk(s.wid)?.care&&!wk(s.wid)?.burn)?.wid)||workouts()[0];
 const V={
 workouts(){const w=cur();if(!w)return`<div class="wrap"><h1>No workouts yet</h1><p class="muted" style="margin:10px 0 18px">Start with a heavy, medium, light shape and pick your lifts.</p><button class="main" data-a="new">New workout</button></div>`;
  const l=sessions().find(s=>s.wid===w.id),r=w.groups[0].rounds;
@@ -85,10 +85,10 @@ setup(){const w=cur();return`<div class="wrap"><button data-a="tab" data-v="work
  <p style="margin:22px 0 12px">Before you start: ${P().music==='own'?'play your music, turn silent mode off,':'turn your volume up'} and ${HOSTED&&'wakeLock' in navigator?'keep this app open. Your screen stays on during the workout. If it cannot, a warning shows under the timer.':`set your phone's Auto-Lock to Never (Settings, Display &amp; Brightness). If the screen locks, the calls stop.`} ${P().music==='app'?'Music plays by itself and gets quieter when the coach talks.':''}</p>
  <div class="row"><button data-a="test">Test the sound</button></div></div><button class="main start" style="margin-top:20px" data-a="go">Start workout</button>`},
 progress(){const ss=sessions(),by={};[...ss].reverse().forEach(s=>s.log.forEach(e=>{if(e.w!=null&&e.reps>0)(by[e.x]??={n:e.n,u:s.unit,a:{}}).a[s.id]=Math.max(by[e.x].a[s.id]||0,e.w)}));
- if(!ss.length)return`<div class="wrap"><h1>Your lifts will build up here</h1><p class="muted" style="margin:10px 0 18px;max-width:55ch">Finish a workout and every set is logged with its weight and reps. Then you can compare your first, best and latest weight for each lift.</p><button class="main" data-a="tab" data-v="workouts">Go to workouts</button></div>`;
+ if(!ss.length)return`<div class="wrap"><h1>Your lifts will build up here</h1><p class="muted" style="margin:10px 0 18px;max-width:55ch">Finish a workout and every set is logged with its weight and reps. Then you can compare your first, best and latest weight for each lift.</p><button class="main" data-a="tab" data-v="today">Go to today</button></div>`;
  return`<div class="wrap"><h1>${ss.length} workout${ss.length>1?'s':''} logged</h1><table style="margin-top:18px"><thead><tr><th>Top weight</th><th>First</th><th>Latest</th><th>Best</th></tr></thead><tbody>${Object.values(by).map(b=>{const a=Object.values(b.a);return`<tr><td>${esc(b.n)}</td><td>${a[0]}</td><td>${a[a.length-1]}</td><td>${Math.max(...a)} ${esc(b.u)}</td></tr>`}).join('')}</tbody></table>
  <div class="sec"><div class="row"><h2 class="grow">History</h2><button data-a="copy">Copy as spreadsheet</button></div>${ss.map(s=>`<details><summary><b>${esc(s.name)}</b><br><span class="muted">${day(s.at)}, ${many(s.log.length,'set')}, ${Math.max(1,Math.round(s.secs/60))} min</span></summary>${sessionForm(s)}<button data-a="delses" data-id="${esc(s.id)}" style="margin:12px 0">Delete this workout</button></details>`).join('')}</div></div>`},
-done(){const s=S.sessions[doneId];const v=s.log.reduce((a,e)=>a+(e.w||0)*e.reps*(ex(e.x).side?2:1),0);return`<div class="wrap"><h1>Workout done</h1><p style="margin:8px 0 18px;font-size:19px">${many(s.log.length,'set')} in ${many(Math.max(1,Math.round(s.secs/60)),'minute')}${v?', '+Math.round(v).toLocaleString()+' '+s.unit+' lifted in total':''}. Fix anything that was off.</p>${sessionForm(s)}<p class="muted" id="sy" style="margin:12px 0">${syncText()}</p><button class="main" data-a="tab" data-v="workouts">Finish</button></div>`},
+done(){const s=S.sessions[doneId];const v=s.log.reduce((a,e)=>a+(e.w||0)*e.reps*(ex(e.x).side?2:1),0);return`<div class="wrap"><h1>Workout done</h1><p style="margin:8px 0 18px;font-size:19px">${many(s.log.length,'set')} in ${many(Math.max(1,Math.round(s.secs/60)),'minute')}${v?', '+Math.round(v).toLocaleString()+' '+s.unit+' lifted in total':''}. Fix anything that was off.</p>${sessionForm(s)}<p class="muted" id="sy" style="margin:12px 0">${syncText()}</p><button class="main" data-a="tab" data-v="${s.plan?'today':'workouts'}">Finish</button></div>`},
 sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="${n}" id="${n}-${v}" value="${v}" ${String(p[n])===v?'checked':''}><span>${t}<small>${d}</small></span></label>`;
  return`<div class="wrap" style="max-width:680px"><h1>Sound and setup</h1>
  <fieldset><legend>Coaching</legend>${o('coach','full','Full coaching','Calls every change, explains how to do each exercise before its first set, and gives a form cue during each set.')}${o('coach','short','Calls only','Says what is next and when to go. No explanations or form tips.')}${o('coach','none','Beeps only','No voice.')}</fieldset>
@@ -100,7 +100,7 @@ sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="$
  <fieldset><legend>Weights</legend>${o('unit','lb','Pounds','Buttons step by 5.')}${o('unit','kg','Kilograms','Buttons step by 2.5.')}<label class="muted" for="bar">Bar weight</label><input id="bar" inputmode="decimal" value="${barW()}" style="max-width:120px;display:block"></fieldset>
  <fieldset><legend>Runs</legend>${o('dist','mi','Miles','Pace shows per mile.')}${o('dist','km','Kilometres','Pace shows per kilometre.')}</fieldset>
  <fieldset><legend>Your log</legend><p id="sy">${syncText()}</p>${HOSTED?`<div class="row" style="margin-top:12px"><button data-a="backup">Save a backup</button><button data-a="restore">Restore a backup</button></div>`:''}</fieldset></div>`},
-edit(){const w=ed;const opts=x=>['Heavy lifts','Medium lifts','Light lifts','Recovery moves','Relief moves','Core burn moves'].map((g,i)=>`<optgroup label="${g}">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
+edit(){const w=ed;const opts=x=>['Heavy lifts','Medium lifts','Light lifts','Recovery moves','Relief moves','Core burn moves','Daily plan moves'].map((g,i)=>`<optgroup label="${g}">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
  return`<div class="wrap"><div class="row"><button class="main" data-a="edone">Done</button><span class="muted">${mins(w)} minutes. Changes save as you go.</span></div>
  <label for="wn" style="display:block;margin-top:18px">Workout name</label><input id="wn" value="${esc(w.name)}" data-f="name">
  <div class="row" style="margin-top:12px"><label class="grow">Get ready, seconds<input id="wr" inputmode="numeric" data-f="ready" value="${w.ready}"></label><label class="grow">Reset between groups, seconds<input id="ws" inputmode="numeric" data-f="reset" value="${w.reset}"></label></div>
@@ -112,6 +112,64 @@ edit(){const w=ed;const opts=x=>['Heavy lifts','Medium lifts','Light lifts','Rec
  <div class="row"><button data-a="radd" data-g="${i}">Add round</button>${w.groups.length>1?`<button data-a="rall" data-g="${i}">Use these times in every group</button>`:''}</div></div></div>`).join('')}
  <div class="row" style="margin-top:20px"><button data-a="gadd">Add group</button><button data-a="wdel">Delete workout</button></div></div>`}
 };
+/* ---------- today: picks the day's session from the log ---------- */
+// Hard days never follow a hard day. A long run or any lifting workout counts as hard. The same input always gives the same day, so nothing is stored except what was done.
+const DAY=864e5,noon=t=>{const d=new Date(t);d.setHours(12,0,0,0);return+d},ago=(a,b)=>Math.round((noon(b)-noon(a))/DAY);
+const km=r=>r.unit==='km'?r.dist:r.dist*1.609344;
+const lifting=s=>{const w=wk(s.wid);return!s.plan&&!(w?.easy||w?.care||w?.burn)&&s.log.length>5&&s.log.some(e=>!bare(e.x)&&LIB[e.x]?.s!==3)};
+const past=()=>[...sessions().map(s=>({at:s.at,key:s.plan&&s.did>=.5?s.plan:'',hard:s.plan?!!s.hard&&s.did>=.34:lifting(s),ramp:s.ramp,name:s.name})),
+  ...runs().filter(r=>r.secs>=2700||km(r)>=6.4).map(r=>({at:+dt(r.day)+DAY/2,key:'',hard:true,run:1,name:'your run'}))].sort((a,b)=>b.at-a.at);
+const after=(list,h)=>{const l=h.find(e=>list.includes(e.key));return list[(l?list.indexOf(l.key)+1:0)%list.length]};
+function pick(at,h,hurt,sore){
+  if(hurt)return{key:after(hurt==='upper'?['c1','e3']:['c1','e1'],h),why:'Gentle work only until you tell the app it has settled.'};
+  const y=h.find(e=>e.hard&&ago(e.at,at)<=1&&ago(e.at,at)>=0);
+  if(sore)return{key:after(['e1','e2'],h),why:'You said you are sore, so today is easy. The strength day waits for you.'};
+  if(y)return{key:after(['e1','e2'],h),why:`You worked hard ${ago(y.at,at)?'yesterday':'today'}${y.run?' on your run':''}, so this one is easy.`};
+  if(!h.length)return{key:'e1',why:'An easy first day to learn the moves. Strength starts next time.'};
+  const l=h.find(e=>e.hard);return{key:after(['p1','p2','p3'],h),hard:1,why:l?`Your last hard day was ${many(ago(l.at,at),'day')} ago, so you are ready to lift.`:'You had an easy day, so today you lift.'}}
+// After a flare-up or two weeks without lifting, weights come back in two steps: 60%, then 80%.
+function rampNow(h){const p=P(),hs=h.filter(e=>e.hard&&!e.run),since=p.settled||0,n=hs.filter(e=>e.at>since&&e.ramp).length;
+  if(since&&n<2&&Date.now()-since<60*DAY)return n?.8:.6;
+  if(hs.length&&ago(hs[0].at,Date.now())>=14)return.6;return hs[0]?.ramp===.6?.8:1}
+const lastFull=x=>{for(const s of sessions()){if(s.ramp)continue;const l=s.log.filter(e=>e.x===x&&e.w!=null&&e.reps>0);if(l.length)return Math.max(...l.map(e=>e.w))}};
+const extras=()=>{const c=workouts().filter(w=>w.care),n={};c.forEach(w=>n[w.area]=(n[w.area]||0)+1);return c.map(w=>({id:w.id,n:w.area&&n[w.area]===1?w.area:w.name,w}))};
+let add={day:'',on:[]},planned='',hurtAsk=false;
+const adds=()=>{if(add.day!==ymd())add={day:ymd(),on:[]};return add.on};
+const extra=a=>a.map(g=>({...g,extra:1}));
+function today(){const h=past(),p=P(),hurt=p.hurt||'',on=adds(),done=h.find(e=>ago(e.at,Date.now())===0&&(e.key||e.hard));
+  const d=pick(Date.now(),h,hurt,p.sore===ymd()),T=DAILY[d.key],care=on.flatMap(i=>wk(i)?.care?extra(clone(wk(i).groups)):[]),has=k=>!hurt&&on.includes(k);
+  const body=T.groups.filter(g=>!g.end),end=T.groups.filter(g=>g.end),xs=[...(has('core')?extra(DAILY.core):[])],mob=has('mob')?extra(DAILY.mob):[];
+  const groups=done?[...care,...xs,...mob]:[...care,...body,...(d.hard&&has('more')?extra(T.more):[]),...xs,...end,...mob];
+  const ramp=d.hard&&!done?rampNow(h):1;
+  return{d,done,hurt,ramp,hard:!!d.hard&&!done,w:{id:'daily',plan:done?'extra':d.key,hard:d.hard&&!done?1:0,ramp,name:done?'Extras':T.name,easy:!d.hard||done?1:0,ready:30,reset:T.reset,groups}}}
+const tomorrow=t=>{const h=[{at:Date.now(),key:t.done?'':t.d.key,hard:t.hard},...past()];return pick(Date.now()+DAY,h,t.hurt,false)};
+const kind=k=>({p:'Strength day',e:'Easy day',c:'Calm day'})[k[0]];
+// Weights carry over from last time. They only go up when you say so. After two sessions with every rep done, the app suggests one step more.
+function ready2(x){const a=[];for(const s of sessions()){const l=s.log.filter(e=>e.x===x&&e.w!=null);if(l.length&&!s.ramp)a.push({w:Math.max(...l.map(e=>e.w)),hit:l.every(e=>e.reps>=e.t)});if(a.length>1)break}return a.length>1&&a[0].w>0&&a[0].w===a[1].w&&a[0].hit&&a[1].hit?a[0].w+inc():null}
+const loads=w=>[...new Set(w.groups.flatMap(g=>g.ex))].filter(x=>!bare(x));
+function planWeights(t){const k=ymd()+t.w.plan+t.ramp;if(planned.split('|')[0]!==k)plan={};planned=k+'|';
+  loads(t.w).forEach(x=>{if(x in plan)return;const l=lastFull(x)??last(x)?.w;if(l!=null)plan[x]=t.ramp<1&&LIB[x]?.s!==3?Math.max(ex(x).bar?Math.min(l,barW()):0,Math.round(l*t.ramp/inc())*inc()):l})}
+const week=()=>{const h=past(),a=monday(new Date());return[...Array(7)].map((_,i)=>{const d=new Date(a);d.setDate(d.getDate()+i);const e=h.filter(q=>ago(q.at,d)===0),k=e.some(q=>q.hard)?'hard':e.length?'easy':'';return`<span class="${k}${ago(d,Date.now())===0?' now':''}" ><i></i>${d.toLocaleDateString(undefined,{weekday:'narrow'})}<em>${k?(k==='hard'?', hard day':', easy day'):', nothing yet'}</em></span>`}).join('')};
+const minsOf=(gs,reset)=>Math.round((gs.reduce((a,g)=>a+g.rounds.reduce((b,r)=>b+(r.w+r.r)*g.ex.length,0)+reset,0))/60);
+V.today=()=>{const t=today(),{d,done,hurt,w}=t,on=adds(),m=tomorrow(t),T=DAILY[d.key],n=w.groups.length;if(n)planWeights(t);
+  const chip=(id,l,min)=>`<button class="chip" data-a="add" data-id="${esc(id)}" aria-pressed="${on.includes(id)}">${esc(l)}<small>${min} min</small></button>`;
+  const lift=loads(w).filter(x=>!(x in plan)),up=t.ramp===1?loads(w).filter(x=>plan[x]!=null&&ready2(x)>plan[x]):[];
+  return`<div class="wrap"><div class="week">${week()}</div><p class="kind">${done?'Done for today':kind(d.key)}</p><h1>${done?(n?'Add a little more':'Nice work'):esc(T.name)}</h1>
+  <p class="muted" style="margin-top:6px">${done?(n?'':'Come back tomorrow, or add something small below.'):esc(d.why)}${t.ramp<1?` Weights are set to about ${t.ramp*100}% while you ease back in.`:''}</p></div>
+  ${n?`<button class="main start play" data-a="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>Play<span>${mins(w)} min</span></button>`:''}
+  <div class="wrap">${n?`<div class="plan">${w.groups.map((g,i)=>`<div class="${col(i)}"><b>${esc(g.n)}</b><span>${esc([...new Set(g.ex)].map(x=>ex(x).n).join(', '))}</span></div>`).join('')}</div>`:''}
+  <p style="margin-top:14px"><b>Tomorrow:</b> ${kind(m.key).toLowerCase()}, ${esc(DAILY[m.key].name.toLowerCase())}</p>
+  ${loads(w).length?`<details><summary><b>Weights</b><br><span class="muted">${t.hard?(up.length?`Two good sessions in a row. Try more on: ${esc(up.map(x=>ex(x).n.toLowerCase()).join(', '))}`:lift.length?'Optional. You can also set them during the rests.':'Set from last time. Tap to change.'):'Optional. Keep them light today.'}</span></summary>${t.hard?`<p class="muted" style="margin:0 0 6px">Pick a weight you could lift 2 or 3 more times with good form. That is hard enough to build muscle.</p>`:''}${loads(w).map(x=>loadRow(x,plan[x])).join('')}</details>`:''}
+  <div class="sec"><h2>Add to today</h2>${hurt?'':`<div class="chips">${d.hard&&!done?chip('more','More muscle',minsOf(T.more,60)):''}${chip('core','Core',10)}${chip('mob','Mobility',10)}</div>`}
+  <h3 style="margin-top:18px">Something feels off?</h3><p class="muted">Add a short session for that area.</p><div class="chips">${extras().map(c=>chip(c.id,c.n,mins(c.w))).join('')}</div>${on.map(i=>wk(i)).filter(q=>q?.care).map(q=>`<p class="muted" style="margin-top:12px;font-size:14px"><b>${esc(q.area||q.name)}:</b> ${esc(q.note||'')}${q.er?` Get emergency care for ${esc(q.er)}. Call a doctor for ${esc(q.dr)}.`:''}</p>`).join('')}</div>
+  <div class="sec"><h2>How do you feel?</h2>${hurt?`<p>Lifting is off while your ${hurt==='upper'?'neck, shoulder or arm':'back, hip or leg'} is sore.</p><div class="row" style="margin-top:12px"><button class="main" data-a="settled">It has settled</button></div>`
+   :hurtAsk?`<p>Where does it hurt?</p><div class="chips"><button class="chip" data-a="hurt" data-v="lower">Back, hip or leg</button><button class="chip" data-a="hurt" data-v="upper">Neck, shoulder or arm</button><button class="chip" data-a="hurtask">Cancel</button></div>`
+   :`<p class="muted">Skip this if you feel fine.</p><div class="chips">${d.hard||p0()?`<button class="chip" data-a="sore" aria-pressed="${p0()}">Just sore or tired</button>`:''}<button class="chip" data-a="hurtask">A joint hurts</button></div>`}
+  <p class="muted" style="margin-top:16px;font-size:14px">Stop any move that causes sharp pain. ${hurt?'Get emergency care for numbness around your groin, new trouble with your bladder or bowels, or new weakness. ':''}Get medical help before doing neck work if you have dizziness, fainting, trouble walking, or numb or weak arms, or after a neck injury. This is general guidance and does not replace a physical therapist.</p></div></div>`};
+// Gets the voice and first song on the way before Play is pressed.
+let warmed='';const warm=()=>{const t=today(),k=ymd()+t.w.plan+adds();if(k===warmed||!t.w.groups.length)return;warmed=k;fetchVoice(t.w);if(P().music==='app'&&!Music.on){tuneIn();Music.ready(calm(t.w))}};
+const p0=()=>P().sore===ymd();
+
 /* ---------- runs ---------- */
 const DR=KEY+'-draft';let draft={},editing=null;try{draft=JSON.parse(localStorage.getItem(DR))||{}}catch{}
 const saveDraft=()=>{try{localStorage.setItem(DR,JSON.stringify(draft))}catch{}};
@@ -135,11 +193,11 @@ V.runs=()=>{const rs=runs(),d=draft,weeks=[...Array(6)].map((_,i)=>{const a=mond
  ${rs.length?`<div class="sec"><h2>Weekly distance</h2>${weeks.map((w,i)=>`<div class="wkb"><span>${i?w.a.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'This week'}</span><div><i style="width:${w.t/mx*100}%"></i></div><b>${dist(w.t)}</b></div>`).join('')}</div>
  <div class="sec"><h2>Your runs</h2>${rs.map(r=>`<div class="wk"><div style="flex:1"><b style="font-size:20px">${dist(far(r))}</b>${r.secs?` in ${clockOf(r.secs)}`:''}<br><span class="muted">${dt(r.day).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}${r.secs?', '+pace(r):''}${r.note?'. '+esc(r.note):''}</span></div><button data-a="runedit" data-id="${esc(r.id)}">Edit</button><button data-a="rundel" data-id="${esc(r.id)}" aria-label="Delete run">×</button></div>`).join('')}</div>`:`<p class="muted" style="margin-top:28px">Your runs, pace and weekly distance will show here after the first one.</p>`}</div>`};
 document.addEventListener('input',e=>{const k=e.target.dataset.r;if(k){draft[k]=e.target.value;saveDraft()}});
-function loadRow(x,w){const l=last(x);return`<div class="load"><div><b>${esc(ex(x).n)}</b><small data-pl="${esc(x)}">${plates(x,w)}</small>${l?`<small>Last time ${l.w} ${esc(l.unit)}${ex(x).s===3?'. Light is right.':l.hit?', every rep done. Ready for more?':''}</small>`:''}</div>${stepper('w:'+x,w,'Weight for '+ex(x).n)}</div>`}
+function loadRow(x,w){const l=last(x);return`<div class="load"><div><b>${esc(ex(x).n)}</b><small data-pl="${esc(x)}">${plates(x,w)}</small>${l?`<small>Last time ${l.w} ${esc(l.unit)}${ex(x).s===3?'. Light is right.':ready2(x)?`. Every rep done twice in a row. Try ${ready2(x)}?`:''}</small>`:''}</div>${stepper('w:'+x,w,'Weight for '+ex(x).n)}</div>`}
 const stepper=(k,v,l)=>`<div class="step"><button data-a="dec" data-k="${esc(k)}" aria-label="Less">−</button><input id="s-${esc(k)}" data-s="${esc(k)}" inputmode="decimal" aria-label="${esc(l)}" value="${v??''}"><button data-a="inc" data-k="${esc(k)}" aria-label="More">+</button></div>`;
 function sessionForm(s){const by={};s.log.forEach((e,i)=>(by[e.x]??=[]).push([e,i]));return Object.values(by).map(a=>`<b>${esc(a[0][0].n)}</b><div class="sets">${a.map(([e,i])=>`<span>${bare(e.x)&&e.w==null?'':`<input id="${esc(s.id)}-${i}-w" aria-label="Weight, set ${e.r+1}" inputmode="decimal" data-f="sw" data-id="${esc(s.id)}" data-i="${i}" value="${e.w??''}" placeholder="${esc(s.unit)}"><b>×</b>`}<input id="${esc(s.id)}-${i}-r" aria-label="Reps, set ${e.r+1}" inputmode="numeric" data-f="sr" data-id="${esc(s.id)}" data-i="${i}" value="${e.reps}"></span>`).join('')}</div>`).join('')+`<label>Notes<textarea id="${esc(s.id)}-n" rows="2" data-f="sn" data-id="${esc(s.id)}">${esc(s.note)}</textarea></label>`}
-function draw(top){$('app').innerHTML=V[view]();const t=['runs','progress','sound'].includes(view)?view:'workouts';document.querySelectorAll('#nav button').forEach(b=>b.dataset.v===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(top)scrollTo(0,0)}
-function go(v){if(v!=='sound'&&v!=='setup'&&v!=='done')endPreview();view=v;const h=['runs','progress','sound'].includes(v)?'#'+v:'#workouts';if(location.hash!==h)try{history.replaceState(null,'',h)}catch{}draw(true)}
+function draw(top){$('app').innerHTML=V[view]();const t=['today','runs','progress','sound'].includes(view)||view==='done'?view:'workouts';document.querySelectorAll('#nav button').forEach(b=>b.dataset.v===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(top)scrollTo(0,0);if(view==='today'&&!live())setTimeout(warm,300)}
+function go(v){if(v!=='sound'&&v!=='setup'&&v!=='done')endPreview();view=v;const h=['workouts','runs','progress','sound'].includes(v)?'#'+v:'#today';if(location.hash!==h)try{history.replaceState(null,'',h)}catch{}draw(true)}
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(V[h]&&!live()&&h!==view)go(h)});
 let undo=null,tt;
 function toast(m,u){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">Undo</button>':''}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)}
@@ -218,10 +276,11 @@ let list=[],lock=null,lastTick=0,checked=0,drawn=-1;
 const unitSay=()=>P().unit==='kg'?'kilos':'pounds';
 const nextWork=i=>{for(let j=i+1;j<list.length;j++)if(list[j].k==='work')return j;return-1},prevWork=i=>{for(let j=i-1;j>=0;j--)if(list[j].k==='work')return j;return-1};
 const firstTime=j=>list.findIndex(s=>s.k==='work'&&s.x===list[j].x)===j;
-const target=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+side(s.x)+(w!=null?' at '+amt(w):'')};
+const count=s=>ex(s.x).time?s.d+' seconds'+(ex(s.x).side===1?', half each side':''):s.reps+' reps'+side(s.x);
+const target=j=>{const s=list[j],w=run.weights[s.x];return count(s)+(w!=null?' at '+amt(w):'')};
 // Spoken parts
 const w$=(t,k,f='words')=>[t,f+'.'+k],nameP=(x,end='.')=>[ex(x).n+end,x+'.name'];
-const repsP=s=>[w$(s.reps+' reps'+(ex(s.x).side?'':'.'),'r'+s.reps),...(ex(s.x).side?[w$('each side.','side')]:[])];
+const repsP=s=>ex(s.x).time?[w$('Keep going until I call time.','keep')]:[w$(s.reps+' reps'+(ex(s.x).side?'':'.'),'r'+s.reps),...(ex(s.x).side?[w$('each side.','side')]:[])];
 const nextP=j=>{const s=list[j],w=run.weights[s.x];return[nameP(s.x),...repsP(s),...(w!=null?[['At '+w+' '+unitSay()+'.',P().unit+'.'+w,1]]:[])]};
 // The full explanation comes before an exercise's first set if it fits in the seconds left. Otherwise the short one does.
 const explain=(head,j,left)=>{const x=list[j].x,e=ex(x),how=[e.how,x+'.how'];if(P().coach!=='full'||!firstTime(j))return head;
@@ -229,7 +288,7 @@ const explain=(head,j,left)=>{const x=list[j].x,e=ex(x),how=[e.how,x+'.how'];if(
 const cueOf=s=>{const c=ex(s.x).cues;return c.length?c[s.r%c.length]:''};
 async function stayAwake(){if(!run||run.paused)return;try{lock=await navigator.wakeLock.request('screen');$('rw').textContent=''}catch{if(document.visibilityState==='visible')$('rw').textContent='Your screen may lock and stop the sound. Set Auto-Lock to Never.'}}
 function openRun(){list=steps(run.w);$('run').hidden=false;$('nav').hidden=$('top').hidden=true;drawn=-1;showMusic();$('st').innerHTML=list.map(s=>`<i class="${s.k==='work'?'':'r'}" style="flex:${s.d}"></i>`).join('');paint()}
-function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();endPreview();list=steps(w);lastTick=checked=Date.now();unlock();loadVoice(w);run.endAt=Date.now()+list[0].d*1000;openRun();playMusic();announce();stayAwake();saveRun()}
+function begin(w){w=clone(w||cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();endPreview();list=steps(w);lastTick=checked=Date.now();unlock();loadVoice(w);run.endAt=Date.now()+list[0].d*1000;openRun();playMusic();announce();stayAwake();saveRun()}
 function announce(){const s=list[run.i],n=nextWork(run.i);
   if(s.k==='work'){snd.go();say(w$('Go.','go'),...repsP(s))}
   else if(s.k==='rest'){snd.rest();say(...explain([w$('Rest. Next up:','rest'),...nextP(n)],n,s.d))}
@@ -282,17 +341,19 @@ function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w
   const up=s.k==='work'?s:list[n];
   $('rg').textContent=`${g.n}, round ${up.r+1} of ${g.rounds.length}`;
   $('rh').textContent=s.k==='work'?ex(s.x).n:({ready:'Get ready',rest:'Rest',reset:g.ex.every(bare)?'Rest':'Reset weights'})[s.k];
-  $('rs').textContent=s.k==='work'?target(run.i):s.k==='reset'?`Then ${ex(list[n].x).n}, ${list[n].reps} reps${side(list[n].x)}`:`Next: ${ex(list[n].x).n}, ${target(n)}`;
-  $('dt').textContent=s.k==='work'?'Work':({ready:'Starts in',rest:'Rest',reset:'Reset'})[s.k];$('db').textContent=up.reps+(side(up.x)||' reps');
+  $('rs').textContent=s.k==='work'?target(run.i):s.k==='reset'?`Then ${ex(list[n].x).n}, ${count(list[n])}`:`Next: ${ex(list[n].x).n}, ${target(n)}`;
+  $('dt').textContent=s.k==='work'?'Work':({ready:'Starts in',rest:'Rest',reset:'Reset'})[s.k];$('db').textContent=ex(up.x).time?'steady':up.reps+(side(up.x)||' reps');
   $('rc').textContent=s.k==='work'?cueOf(s):firstTime(n)?ex(list[n].x).intro:cueOf(list[n]);
   if(drawn!==run.i||s.k==='work'){drawn=run.i;const l=p>=0&&run.log[p];
     $('rl').innerHTML=(s.k==='rest'||s.k==='reset')&&l?`<b>Log ${esc(ex(list[p].x).n)}, round ${list[p].r+1}</b><div class="logs">${bare(list[p].x)?'':`<label>Weight (${P().unit})${stepper('lw:'+p,l.w,'Weight lifted')}</label>`}<label>Reps done${stepper('lr:'+p,l.reps,'Reps done')}</label></div>`+(s.k==='reset'&&!g.ex.every(bare)?`<h3 style="margin-top:18px">Load for ${esc(g.n)}</h3>${[...new Set(g.ex)].filter(x=>!bare(x)).map(x=>loadRow(x,run.weights[x])).join('')}`:''):s.k==='work'&&n>=0?`<p style="text-align:center;font-weight:600">Then ${list[run.i+1]?.k==='reset'&&!run.w.groups[list[run.i+1].g].ex.every(bare)?'reset your weights':esc(ex(list[n].x).n)}</p>`:''}
   [...$('st').children].forEach((e,i)=>e.classList.toggle('on',i<=run.i));clock()}
 function finish(){hush();const log=Object.keys(run.log).map(Number).sort((a,b)=>a-b).map(i=>{const s=list[i],l=run.log[i];return{x:s.x,n:ex(s.x).n,g:run.w.groups[s.g].n,r:s.r,w:l.w,reps:l.reps,t:s.reps}});
   const all=Object.keys(run.log).length===list.filter(s=>s.k==='work').length;
-  if(log.length){const s={id:uid(),at:Date.now(),wid:run.w.id,name:run.w.name,secs:Math.round(run.ms/1000),unit:P().unit,log,note:''};put('sessions',s);doneId=s.id;sel=s.wid}
+  const main=list.map((s,i)=>s.k==='work'&&!run.w.groups[s.g].extra?i:-1).filter(i=>i>=0);
+  if(log.length){const s={id:uid(),at:Date.now(),wid:run.w.id,name:run.w.name,...(run.w.plan?{plan:run.w.plan,did:Math.min(1,main.filter(i=>run.log[i]).length/main.length),...(run.w.hard?{hard:1}:{}),...(run.w.ramp<1?{ramp:run.w.ramp}:{})}:{}),secs:Math.round(run.ms/1000),unit:P().unit,log,note:''};put('sessions',s);doneId=s.id;if(!run.w.plan)sel=s.wid}
   if(all){snd.done();say(w$('Workout complete. Great work.','done'))}
-  closeRun(log.length?'done':'workouts')}
+  closeRun(log.length?'done':home())}
+const home=()=>run?.w.plan?'today':'workouts';
 function closeRun(v){run=null;Music.stop(3);for(const f in bufs)if(f!=='words')delete bufs[f];saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
 function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=checked=Date.now();run.endAt=Date.now()+run.remain;playMusic();stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();Music.pause();try{lock?.release()}catch{}}saveRun();paint()}
 const back=()=>{if(document.visibilityState!=='visible')return;heal(true);if(live()){stayAwake();tick()}};
@@ -306,8 +367,12 @@ function setStep(k,v){const[t,id]=[k.slice(0,k.indexOf(':')),k.slice(k.indexOf('
   if(live()){saveRun();paint()}}
 const saveEd=()=>{delete ed.idea;put('workouts',clone(ed))};
 const A={
-tab:d=>go(d.v),pick(d){sel=d.id;go('workouts')},setup(){const w=cur();sel=w.id;plan={};w.groups.forEach(g=>g.ex.forEach(x=>{const l=last(x);if(l)plan[x]=l.w}));fetchVoice(w);if(P().music==='app'){tuneIn();Music.ready(calm(w))}go('setup')},
-go:begin,song(){if(run&&!run.paused&&!run.mute)Music.next()},muted(){run.mute=!run.mute;if(run.mute)Music.pause();else playMusic();showMusic();saveRun()},
+play(){const t=today();if(!t.w.groups.length)return;planWeights(t);begin(t.w)},
+add(d){const a=adds();add.on=a.includes(d.id)?a.filter(i=>i!==d.id):[...a,d.id];quietDrawNow()},
+sore(){setP({sore:p0()?'':ymd()});quietDrawNow()},hurtask(){hurtAsk=!hurtAsk;quietDrawNow()},
+hurt(d){hurtAsk=false;setP({hurt:d.v,settled:0});go('today')},settled(){const was=P().hurt;setP({hurt:'',settled:Date.now()});go('today');toast('Good. Weights start light again.',()=>{setP({hurt:was,settled:0});go('today')})},
+tab:d=>go(d.v),pick(d){sel=d.id;go('workouts')},setup(){const w=cur();sel=w.id;plan={};planned='';w.groups.forEach(g=>g.ex.forEach(x=>{const l=last(x);if(l)plan[x]=l.w}));fetchVoice(w);if(P().music==='app'){tuneIn();Music.ready(calm(w))}go('setup')},
+go:()=>begin(),song(){if(run&&!run.paused&&!run.mute)Music.next()},muted(){run.mute=!run.mute;if(run.mute)Music.pause();else playMusic();showMusic();saveRun()},
 hear(d){const stop=Music.only===d.id;endPreview();if(stop)return;wakeAudio();tuneIn();Music.preview(d.id)},
 test(){wakeAudio();unlock();if(P().music==='app'&&!live()){endPreview();tuneIn();Music.play(false);testing=setTimeout(endPreview,12000)}snd.go();say(w$('Core tight, chest up. This is your coach. You should still hear your music.','test'))},
 edit(d){ed=clone(wk(d.id));go('edit')},dup(d){ed=clone(wk(d.id));ed.id=uid();ed.name+=' copy';saveEd();sel=ed.id;go('edit')},
@@ -319,7 +384,7 @@ radd(d){const r=ed.groups[d.g].rounds;r.push({...r[r.length-1]});reEd()},rdel(d)
 inc:(d,b)=>bump(d.k,1),dec:d=>bump(d.k,-1),
 pause,next(){step(1)},back(){step(-1)},
 end(){if(!run.paused)pause();const n=Object.keys(run.log).length;$('dm').textContent=n?many(n,'set')+' logged so far.':'Nothing logged yet.';$('dlg').querySelector('[data-a=endsave]').hidden=!n;$('dlg').showModal()},
-endsave(){$('dlg').close();finish()},endkeep(){$('dlg').close();pause()},enddrop(){$('dlg').close();closeRun('workouts')},
+endsave(){$('dlg').close();finish()},endkeep(){$('dlg').close();pause()},enddrop(){$('dlg').close();closeRun(home())},
 runsave(){const n=num(draft.dist,0,1000);if(!n){$('re').textContent='Add the distance first.';$('run-dist').focus();return}
   const secs=Math.round((num(draft.h,0,99)||0)*3600+(num(draft.m,0,999)||0)*60+(num(draft.s,0,59)||0)),was=editing;
   put('runs',{id:editing||uid(),day:draft.day||ymd(),dist:n,unit:P().dist,secs,note:(draft.note||'').trim()});draft={};editing=null;saveDraft();go('runs');toast(was?'Run updated':'Run saved')},
@@ -360,7 +425,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
 addEventListener('keydown',e=>{if(!live()||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)||$('dlg').open)return;if(e.key===' '){e.preventDefault();pause()}if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
 $('dlg').addEventListener('cancel',e=>{e.preventDefault();A.endkeep()});
 
-const h=location.hash.slice(1);if(['runs','progress','sound'].includes(h))view=h;
+const h=location.hash.slice(1);if(['workouts','runs','progress','sound'].includes(h))view=h;
 draw();
 if(run){if(!run.paused){run.paused=true;run.remain=Math.max(1000,run.remain)}openRun();toast('Picked up where you left off. Press Resume.')}
 }
