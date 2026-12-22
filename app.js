@@ -40,7 +40,7 @@ const showSync=()=>{const e=$('sy');if(e)e.textContent=syncText()};
 const quietDraw=()=>{if(view!=='edit'&&!live()&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))draw()};
 
 /* ---------- data helpers ---------- */
-const P=()=>({coach:'full',voice:'phone',vol:.8,mix:true,dist:'mi',unit:'lb',bar:null,...S.prefs.main});
+const P=()=>({coach:'full',voice:'coach',vol:.8,mix:true,dist:'mi',unit:'lb',bar:null,...S.prefs.main});
 const setP=o=>put('prefs',{...S.prefs.main,id:'main',...o});
 const inc=()=>P().unit==='kg'?2.5:5,barW=()=>P().bar??(P().unit==='kg'?20:45);
 const workouts=()=>{const m={};STARTERS.forEach(w=>m[w.id]=w);Object.assign(m,S.workouts);return Object.values(m).filter(w=>!w.del)};
@@ -89,8 +89,8 @@ progress(){const ss=sessions(),by={};[...ss].reverse().forEach(s=>s.log.forEach(
 done(){const s=S.sessions[doneId];const v=s.log.reduce((a,e)=>a+(e.w||0)*e.reps*(ex(e.x).side?2:1),0);return`<div class="wrap"><h1>Workout done</h1><p style="margin:8px 0 18px;font-size:19px">${many(s.log.length,'set')} in ${many(Math.max(1,Math.round(s.secs/60)),'minute')}${v?', '+Math.round(v).toLocaleString()+' '+s.unit+' lifted in total':''}. Fix anything that was off.</p>${sessionForm(s)}<p class="muted" id="sy" style="margin:12px 0">${syncText()}</p><button class="main" data-a="tab" data-v="workouts">Finish</button></div>`},
 sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="${n}" id="${n}-${v}" value="${v}" ${String(p[n])===v?'checked':''}><span>${t}<small>${d}</small></span></label>`;
  return`<div class="wrap" style="max-width:680px"><h1>Sound and setup</h1>
- <fieldset><legend>Coaching</legend>${o('coach','full','Full coaching','Calls every change, explains each lift the first time, and gives a form cue during each set.')}${o('coach','short','Calls only','Says what is next and when to go. No form tips.')}${o('coach','none','Beeps only','No voice.')}</fieldset>
- ${tts?`<fieldset><legend>Voice</legend>${o('voice','phone','Device voice','Instant, and works with a weak signal.')}${o('voice','claude','Claude voice','Sounds more natural. Needs a connection and may start a beat late.')}</fieldset>`:''}
+ <fieldset><legend>Coaching</legend>${o('coach','full','Full coaching','Calls every change, explains how to do each exercise before its first set, and gives a form cue during each set.')}${o('coach','short','Calls only','Says what is next and when to go. No explanations or form tips.')}${o('coach','none','Beeps only','No voice.')}</fieldset>
+ <fieldset><legend>Voice</legend>${o('voice','coach','Coach voice','Recorded, so it sounds more natural. The device voice fills in for your own exercises, or if a recording cannot load.')}${o('voice','phone','Device voice','The voice built into your phone or computer.')}${tts?o('voice','claude','Claude voice','Needs a connection and may start a beat late.'):''}</fieldset>
  <fieldset><legend>Music</legend>${o('mix','true','Play alongside my music','Start Amazon Music first. Silent mode on the phone mutes the beeps.')}${o('mix','false','Take over the sound','Beeps play in silent mode too, but your music will probably pause.')}</fieldset>
  <fieldset><legend>Beep volume</legend><input type="range" id="vol" aria-label="Beep volume" min="0" max="1" step="0.1" value="${p.vol}"></fieldset>
  <button data-a="test" class="main" style="margin-top:12px">Test the sound</button>
@@ -142,24 +142,41 @@ let undo=null,tt;
 function toast(m,u){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">Undo</button>':''}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)}
 
 /* ---------- sound ---------- */
-let ac,tts=null,sayId=0;const bufs={};
+let ac,tts=null,sayId=0;const raws={},bufs={};
 window.claude?.use('tts').then(t=>{tts=t;if(t&&view==='sound')quietDraw()}).catch(()=>{});
 function wakeAudio(){try{if(navigator.audioSession)navigator.audioSession.type=P().mix?'ambient':'playback'}catch{}
   try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch{}}
 function beep(f,len,at=0,v=1){if(!ac||!P().vol)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(P().vol*v,t+.01);g.gain.setValueAtTime(P().vol*v,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}catch{}}
 const snd={go(){beep(1175,.6)},rest(){beep(520,.22);beep(390,.35,.26)},tick(){beep(880,.12)},swap(){beep(780,.15);beep(1040,.25,.18)},done(){[523,659,784,1047].forEach((f,i)=>beep(f,i>2?.7:.18,i*.2))}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-let node;
-function hush(){sayId++;try{speechSynthesis.cancel()}catch{}try{tts?.stop()}catch{}try{node?.stop()}catch{}}
-async function clip(url){try{bufs[url]??=await fetch(url).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b));await new Promise(r=>{node=ac.createBufferSource();node.buffer=bufs[url];node.connect(ac.destination);node.onended=r;node.start()});return true}catch{return false}}
+let node,talking=false;
+function hush(){sayId++;talking=false;try{speechSynthesis.cancel()}catch{}try{tts?.stop()}catch{}try{node?.stop()}catch{}}
+// Recorded lines: 'deadlift.how' is the line "how" in clips/deadlift.mp3. voice.js says where each line sits in its file.
+const line=k=>{if(!k||P().voice!=='coach'||typeof VOICE==='undefined')return;const i=k.indexOf('.'),f=k.slice(0,i),at=VOICE[f]?.at[k.slice(i+1)];return at&&{f,at}};
+const getFile=f=>raws[f]??=fetch('clips/'+f+'.mp3?v='+VOICE[f].v).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(e=>{delete raws[f];throw e});
+// Decoded at the recording's own rate, which halves the memory it takes.
+const decode=b=>{try{return new OfflineAudioContext(1,1,24000).decodeAudioData(b)}catch{return ac.decodeAudioData(b)}};
+const getClip=f=>bufs[f]??=getFile(f).then(b=>decode(b.slice(0))).then(b=>{delete raws[f];return b}).catch(e=>{delete bufs[f];throw e});
+const filesFor=w=>typeof VOICE==='undefined'||P().voice!=='coach'||P().coach==='none'?[]:['words',P().unit,...new Set(w.groups.flatMap(g=>g.ex))].filter(f=>VOICE[f]);
+const fetchVoice=w=>filesFor(w).forEach(f=>bufs[f]||getFile(f).catch(()=>{}));
+const loadVoice=w=>filesFor(w).forEach(f=>getClip(f).catch(()=>{}));
+async function clip({f,at},me){try{const b=await Promise.race([getClip(f),wait(3000).then(()=>{throw 0})]);if(me!==sayId)return true;
+  await new Promise(r=>{node=ac.createBufferSource();node.buffer=b;node.connect(ac.destination);node.onended=r;node.start(0,Math.max(0,at[0]-.03),at[1]+.08)});return true}catch{return false}}
 const phone=t=>new Promise(r=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=1.05;u.onend=u.onerror=r;speechSynthesis.speak(u);setTimeout(r,2500+t.length*90)}catch{r()}});
-// parts: [text, clipKey?]. A new call always replaces the one speaking.
-async function say(...parts){hush();if(P().coach==='none')return;const me=sayId;if(!first)await wait(80);first=false;
-  const q=[];for(const[t,k]of parts){if(!t)continue;if(k&&CLIPS[k])q.push([t,CLIPS[k]]);else if(q.length&&!q[q.length-1][1])q[q.length-1][0]+=' '+t;else q.push([t])}
-  for(const[t,u]of q){if(me!==sayId)return;if(u&&await clip(u))continue;
+// iPhones only allow device speech that first begins inside a tap, so a silent one goes out on the first tap in case it is needed later.
+let unlocked=false;
+function unlock(){if(unlocked||P().voice!=='coach'||P().coach==='none')return;unlocked=true;first=false;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}}
+// parts: [text, line key?, 1 = leave it out if the coach voice has no recording]. A new call always replaces the one speaking.
+const heard=parts=>parts.filter(([t,k,opt])=>t&&!(opt&&P().voice==='coach'&&!line(k)));
+const secs=parts=>heard(parts).reduce((a,[t,k])=>a+(line(k)?.at[1]??t.length/13)+.1,0);
+async function say(...parts){hush();if(P().coach==='none')return;const me=sayId;talking=true;if(!first)await wait(80);first=false;
+  const q=[];for(const[t,k]of heard(parts)){const u=line(k);if(!u&&q.length&&!q[q.length-1][1])q[q.length-1][0]+=' '+t;else q.push([t,u])}
+  for(let i=0;i<q.length;i++){let[t,u]=q[i];if(me!==sayId)return;if(u&&await clip(u,me))continue;if(me!==sayId)return;
+    if(u){t=q.slice(i).map(p=>p[0]).join(' ');i=q.length} // a recording would not load, so the device voice says the rest
     if(P().voice==='claude'&&tts){try{await tts.speak(t,{language:'en',rate:1.05});continue}catch{if(me!==sayId)return}}
-    await phone(t)}}
-let first=true; // iPhones only allow speech that begins inside a tap, so the first line is not delayed
+    await phone(t)}
+  if(me===sayId)talking=false}
+let first=true; // the first device-voice line is not delayed, so it still counts as inside the tap
 
 /* ---------- running a workout ---------- */
 let list=[],lock=null,lastTick=0,drawn=-1;
@@ -167,22 +184,30 @@ const unitSay=()=>P().unit==='kg'?'kilos':'pounds';
 const nextWork=i=>{for(let j=i+1;j<list.length;j++)if(list[j].k==='work')return j;return-1},prevWork=i=>{for(let j=i-1;j>=0;j--)if(list[j].k==='work')return j;return-1};
 const firstTime=j=>list.findIndex(s=>s.k==='work'&&s.x===list[j].x)===j;
 const target=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+side(s.x)+(w!=null?' at '+amt(w):'')};
-const targetSay=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+side(s.x)+(w!=null?' at '+w+' '+unitSay():'')+'.'};
-const intro=j=>P().coach==='full'&&firstTime(j)?[ex(list[j].x).intro,list[j].x+'-intro']:[''];
+// Spoken parts
+const w$=(t,k)=>[t,'words.'+k],nameP=(x,end='.')=>[ex(x).n+end,x+'.name'];
+const repsP=s=>[w$(s.reps+' reps'+(ex(s.x).side?'':'.'),'r'+s.reps),...(ex(s.x).side?[w$('each side.','side')]:[])];
+const nextP=j=>{const s=list[j],w=run.weights[s.x];return[nameP(s.x),...repsP(s),...(w!=null?[['At '+w+' '+unitSay()+'.',P().unit+'.'+w,1]]:[])]};
+// The full explanation comes before an exercise's first set if it fits in the seconds left. Otherwise the short one does.
+const explain=(head,j,left)=>{const x=list[j].x,e=ex(x),how=[e.how,x+'.how'];if(P().coach!=='full'||!firstTime(j))return head;
+  return[...head,e.how&&secs([...head,how])+3.5<=left?how:[e.intro,x+'.intro']]};
 const cueOf=s=>{const c=ex(s.x).cues;return c.length?c[s.r%c.length]:''};
 async function stayAwake(){if(!run||run.paused)return;try{lock=await navigator.wakeLock.request('screen');$('rw').textContent=''}catch{if(document.visibilityState==='visible')$('rw').textContent='Your screen may lock and stop the sound. Set Auto-Lock to Never.'}}
 function openRun(){list=steps(run.w);$('run').hidden=false;$('nav').hidden=$('top').hidden=true;drawn=-1;$('st').innerHTML=list.map(s=>`<i class="${s.k==='work'?'':'r'}" style="flex:${s.d}"></i>`).join('');paint()}
-function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();list=steps(w);lastTick=Date.now();run.endAt=Date.now()+list[0].d*1000;openRun();announce();stayAwake();saveRun()}
-function announce(){const s=list[run.i],n=nextWork(run.i),e=n>=0&&ex(list[n].x);
-  if(s.k==='work'){snd.go();say(['Go. '+s.reps+' reps'+side(s.x)+'.'])}
-  else if(s.k==='rest'){snd.rest();say(['Rest. Next, '+e.n+'. '+targetSay(n)],intro(n))}
-  else if(s.k==='reset'){snd.rest();const g=run.w.groups[s.g];say([run.w.groups[s.g-1].n+' group done. Catch your breath and reset your weights. '+g.n+' is next: '+g.ex.map(x=>ex(x).n).join(' and ')+'.'],s.d<50?intro(n):[''])}
-  else say(['Get ready. First up, '+e.n+'. '+targetSay(n)],intro(n))}
+function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();list=steps(w);lastTick=Date.now();unlock();loadVoice(w);run.endAt=Date.now()+list[0].d*1000;openRun();announce();stayAwake();saveRun()}
+function announce(){const s=list[run.i],n=nextWork(run.i);
+  if(s.k==='work'){snd.go();say(w$('Go.','go'),...repsP(s))}
+  else if(s.k==='rest'){snd.rest();say(...explain([w$('Rest. Next up:','rest'),...nextP(n)],n,s.d))}
+  else if(s.k==='reset'){snd.rest();const g=run.w.groups[s.g],b=run.w.groups[s.g-1].n,xs=[...new Set(g.ex)];
+    const head=[[b+' group done.','words.g-'+b,1],w$('Catch your breath, and reset your weights. Next up:','breath'),...xs.flatMap((x,i)=>i&&i===xs.length-1?[w$('and','and'),nameP(x)]:[nameP(x)])];
+    say(...(s.d<50?explain(head,n,s.d):head))}
+  else say(...explain([w$('Get ready. First up:','ready'),...nextP(n)],n,s.d))}
 function events(s,was,now){const x=t=>was>t&&now<=t,n=nextWork(run.i);
-  if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-8))say([cueOf(s),s.x+'-cue'+s.r%Math.max(1,ex(s.x).cues.length)]);
-  if(s.k==='work'&&ex(s.x).side===1&&x(s.d/2)){snd.swap();say(['Switch sides.'])}
-  if(s.k==='reset'&&s.d>=50&&x(35))say(['Thirty seconds. First up, '+ex(list[n].x).n+'. '+targetSay(n)],intro(n));
-  if(x(10)&&s.d>=20&&s.k!=='ready')say([s.k==='work'?'Ten seconds.':'Ten seconds. Get set for '+ex(list[n].x).n+'.']);
+  if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-8)){const c=s.r%Math.max(1,ex(s.x).cues.length);say([cueOf(s),s.x+'.cue'+c])}
+  if(s.k==='work'&&ex(s.x).side===1&&x(s.d/2)){snd.swap();say(w$('Switch sides.','swap'))}
+  if(s.k==='reset'&&s.d>=50&&x(35))say(...explain([w$('Thirty seconds. First up:','thirty'),...nextP(n)],n,35));
+  // The ten-second call never cuts off an explanation. The last three beeps still play.
+  if(x(10)&&s.d>=20&&s.k!=='ready'&&(s.k==='work'||!talking))s.k==='work'?say(w$('Ten seconds.','ten')):say(w$('Ten seconds. Get set for','set'),nameP(list[n].x));
   if(x(3)||x(2)||x(1))snd.tick()}
 function logSet(i){const s=list[i];if(s.k==='work')run.log[i]??={w:run.weights[s.x]??null,reps:s.reps}}
 function step(d,quiet){const s=list[run.i];if(d>0)logSet(run.i);
@@ -216,10 +241,10 @@ function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w
 function finish(){hush();const log=Object.keys(run.log).map(Number).sort((a,b)=>a-b).map(i=>{const s=list[i],l=run.log[i];return{x:s.x,n:ex(s.x).n,g:run.w.groups[s.g].n,r:s.r,w:l.w,reps:l.reps,t:s.reps}});
   const all=Object.keys(run.log).length===list.filter(s=>s.k==='work').length;
   if(log.length){const s={id:uid(),at:Date.now(),wid:run.w.id,name:run.w.name,secs:Math.round(run.ms/1000),unit:P().unit,log,note:''};put('sessions',s);doneId=s.id;sel=s.wid}
-  if(all){snd.done();say(['Workout complete. '+log.length+' sets done. Great work.'])}
+  if(all){snd.done();say(w$('Workout complete. Great work.','done'))}
   closeRun(log.length?'done':'workouts')}
-function closeRun(v){run=null;saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
-function pause(){if(run.paused){wakeAudio();run.paused=false;lastTick=Date.now();run.endAt=Date.now()+run.remain;stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();try{lock?.release()}catch{}}saveRun();paint()}
+function closeRun(v){run=null;for(const f in bufs)if(f!=='words')delete bufs[f];saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
+function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=Date.now();run.endAt=Date.now()+run.remain;stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();try{lock?.release()}catch{}}saveRun();paint()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&live()){wakeAudio();stayAwake();tick()}});
 
 /* ---------- input ---------- */
@@ -230,8 +255,8 @@ function setStep(k,v){const[t,id]=[k.slice(0,k.indexOf(':')),k.slice(k.indexOf('
   if(live()){saveRun();paint()}}
 const saveEd=()=>{delete ed.idea;put('workouts',clone(ed))};
 const A={
-tab:d=>go(d.v),pick(d){sel=d.id;go('workouts')},setup(){const w=cur();sel=w.id;plan={};w.groups.forEach(g=>g.ex.forEach(x=>{const l=last(x);if(l)plan[x]=l.w}));go('setup')},
-go:begin,test(){wakeAudio();snd.go();say(['Core tight, chest up. This is your coach. You should still hear your music.'])},
+tab:d=>go(d.v),pick(d){sel=d.id;go('workouts')},setup(){const w=cur();sel=w.id;plan={};w.groups.forEach(g=>g.ex.forEach(x=>{const l=last(x);if(l)plan[x]=l.w}));fetchVoice(w);go('setup')},
+go:begin,test(){wakeAudio();unlock();snd.go();say(w$('Core tight, chest up. This is your coach. You should still hear your music.','test'))},
 edit(d){ed=clone(wk(d.id));go('edit')},dup(d){ed=clone(wk(d.id));ed.id=uid();ed.name+=' copy';saveEd();sel=ed.id;go('edit')},
 new(){ed=clone(STARTERS[0]);ed.id=uid();ed.name='New workout';saveEd();sel=ed.id;go('edit')},edone(){sel=ed.id;go('workouts')},
 wdel(){const w=clone(ed);put('workouts',{...clone(ed),del:true});sel=null;go('workouts');toast('Workout deleted',()=>{put('workouts',w);sel=w.id;go('workouts')})},
