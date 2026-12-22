@@ -146,13 +146,36 @@ function toast(m,u){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<but
 /* ---------- sound ---------- */
 let ac,tts=null,sayId=0;const raws={},bufs={};
 window.claude?.use('tts').then(t=>{tts=t;if(t&&view==='sound')quietDraw()}).catch(()=>{});
-function wakeAudio(){try{if(navigator.audioSession)navigator.audioSession.type=P().mix?'ambient':'playback'}catch{}
-  try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch{}}
+const setSession=()=>{try{if(navigator.audioSession)navigator.audioSession.type=P().mix?'ambient':'playback'}catch{}};
+const resume=()=>{try{ac.resume().catch(()=>{})}catch{}};
+// The only place the audio context is made. Anything that keeps playing (not one-off cues) must restart on the new one here.
+function newAudio(){const old=ac;ac=new(window.AudioContext||window.webkitAudioContext)();ac.onstatechange=()=>{if(ac?.state!=='running'&&live()&&!run?.paused)heal()};try{old?.close().catch(()=>{})}catch{}}
+function wakeAudio(){setSession();try{if(!ac)newAudio();if(ac.state!=='running')resume()}catch{}}
+// iPhones cut the sound when you leave the app. On return the context may stay stopped, or say "running" while its clock stands still.
+// heal() restarts it, then repeats what was missed. If the phone wants a tap first, a note asks for one and any tap brings the sound back.
+let healing=false,kicking=false,dead=false; // kicking = restarting right now, so new calls would be lost
+const ticking=async()=>{const c=ac,t=c.currentTime;await wait(150);return c===ac&&c.state==='running'&&c.currentTime>t};
+const setDead=v=>{dead=v;const e=$('ra');if(e)e.textContent=v?'The sound is off. Tap anywhere to bring it back.':''};
+async function heal(back){if(!ac||healing||document.visibilityState!=='visible')return;healing=true;let ok=false,lost=dead;
+  try{setSession();
+    // Safari can also come back "running" but silent, so there a return always gets a full stop and start.
+    if(back&&navigator.audioSession)lost=true;else ok=await ticking();
+    if(!ok)lost=kicking=true;
+    for(let i=0;!ok&&i<5;i++){if(ac.state==='running'){try{await Promise.race([ac.suspend(),wait(300)])}catch{}}resume();await wait(100+i*150);ok=await ticking()}
+  }catch{}
+  healing=kicking=false;if(document.visibilityState!=='visible')return;
+  setDead(!ok);if(ok&&lost)catchUp()}
+// Says where the workout is now, in place of calls that were lost.
+function catchUp(){if(!run||run.paused||!live())return;const s=list[run.i],left=(run.endAt-Date.now())/1000,n=nextWork(run.i);
+  if(s.d-left<3)return announce();if(left<4)return;
+  if(s.k==='work')return say(nameP(s.x),...repsP(s));
+  const head=[w$(s.k==='rest'?'Rest. Next up:':'Get ready. First up:',s.k==='rest'?'rest':'ready'),...nextP(n)];say(...(left<15?head:explain(head,n,left)))}
+addEventListener('click',()=>{if(!ac)return;if(dead){try{newAudio()}catch{return}resume();heal()}else if(ac.state!=='running')resume()},true);
 function beep(f,len,at=0,v=1){if(!ac||!P().vol)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(P().vol*v,t+.01);g.gain.setValueAtTime(P().vol*v,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}catch{}}
 const snd={go(){beep(1175,.6)},rest(){beep(520,.22);beep(390,.35,.26)},tick(){beep(880,.12)},swap(){beep(780,.15);beep(1040,.25,.18)},done(){[523,659,784,1047].forEach((f,i)=>beep(f,i>2?.7:.18,i*.2))}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let node,talking=false;
-function hush(){sayId++;talking=false;try{speechSynthesis.cancel()}catch{}try{tts?.stop()}catch{}try{node?.stop()}catch{}}
+function hush(){sayId++;talking=false;try{speechSynthesis.cancel();speechSynthesis.resume()}catch{}try{tts?.stop()}catch{}try{node?.stop()}catch{}}
 // Recorded lines: 'deadlift.how' is the line "how" in clips/deadlift.mp3. voice.js says where each line sits in its file.
 const line=k=>{if(!k||P().voice!=='coach'||typeof VOICE==='undefined')return;const i=k.indexOf('.'),f=k.slice(0,i),at=VOICE[f]?.at[k.slice(i+1)];return at&&{f,at}};
 const getFile=f=>raws[f]??=fetch('clips/'+f+'.mp3?v='+VOICE[f].v).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(e=>{delete raws[f];throw e});
@@ -163,6 +186,7 @@ const filesFor=w=>typeof VOICE==='undefined'||P().voice!=='coach'||P().coach==='
 const fetchVoice=w=>filesFor(w).forEach(f=>bufs[f]||getFile(f).catch(()=>{}));
 const loadVoice=w=>filesFor(w).forEach(f=>getClip(f).catch(()=>{}));
 async function clip({f,at},me){try{const b=await Promise.race([getClip(f),wait(3000).then(()=>{throw 0})]);if(me!==sayId)return true;
+  for(let i=0;ac.state!=='running';i++){if(i>9)return false;await wait(100);if(me!==sayId)return true} // no sound: the device voice may still work
   await new Promise(r=>{node=ac.createBufferSource();node.buffer=b;node.connect(ac.destination);node.onended=r;node.start(0,Math.max(0,at[0]-.03),at[1]+.08)});return true}catch{return false}}
 const phone=t=>new Promise(r=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=1.05;u.onend=u.onerror=r;speechSynthesis.speak(u);setTimeout(r,2500+t.length*90)}catch{r()}});
 // iPhones only allow device speech that first begins inside a tap, so a silent one goes out on the first tap in case it is needed later.
@@ -181,7 +205,7 @@ async function say(...parts){hush();if(P().coach==='none')return;const me=sayId;
 let first=true; // the first device-voice line is not delayed, so it still counts as inside the tap
 
 /* ---------- running a workout ---------- */
-let list=[],lock=null,lastTick=0,drawn=-1;
+let list=[],lock=null,lastTick=0,checked=0,drawn=-1;
 const unitSay=()=>P().unit==='kg'?'kilos':'pounds';
 const nextWork=i=>{for(let j=i+1;j<list.length;j++)if(list[j].k==='work')return j;return-1},prevWork=i=>{for(let j=i-1;j>=0;j--)if(list[j].k==='work')return j;return-1};
 const firstTime=j=>list.findIndex(s=>s.k==='work'&&s.x===list[j].x)===j;
@@ -196,7 +220,7 @@ const explain=(head,j,left)=>{const x=list[j].x,e=ex(x),how=[e.how,x+'.how'];if(
 const cueOf=s=>{const c=ex(s.x).cues;return c.length?c[s.r%c.length]:''};
 async function stayAwake(){if(!run||run.paused)return;try{lock=await navigator.wakeLock.request('screen');$('rw').textContent=''}catch{if(document.visibilityState==='visible')$('rw').textContent='Your screen may lock and stop the sound. Set Auto-Lock to Never.'}}
 function openRun(){list=steps(run.w);$('run').hidden=false;$('nav').hidden=$('top').hidden=true;drawn=-1;$('st').innerHTML=list.map(s=>`<i class="${s.k==='work'?'':'r'}" style="flex:${s.d}"></i>`).join('');paint()}
-function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();list=steps(w);lastTick=Date.now();unlock();loadVoice(w);run.endAt=Date.now()+list[0].d*1000;openRun();announce();stayAwake();saveRun()}
+function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();list=steps(w);lastTick=checked=Date.now();unlock();loadVoice(w);run.endAt=Date.now()+list[0].d*1000;openRun();announce();stayAwake();saveRun()}
 function announce(){const s=list[run.i],n=nextWork(run.i);
   if(s.k==='work'){snd.go();say(w$('Go.','go'),...repsP(s))}
   else if(s.k==='rest'){snd.rest();say(...explain([w$('Rest. Next up:','rest'),...nextP(n)],n,s.d))}
@@ -221,7 +245,8 @@ function tick(){if(!run||run.paused||!live())return;const now=Date.now(),was=(ru
   if(gap>300000){run.remain=Math.max(1000,run.endAt-lastTick);run.paused=true;lastTick=now;hush();saveRun();paint();toast('Paused, because you were away for over five minutes');return}
   run.ms+=gap;lastTick=now;let moved=false;
   while(now>=run.endAt){if(!step(1,true))return;moved=true}
-  if(moved){paint();announce()}else{events(list[run.i],was,(run.endAt-now)/1000);clock()}
+  if(moved){paint();if(!kicking||dead)announce()}else{if(!kicking||dead)events(list[run.i],was,(run.endAt-now)/1000);clock()}
+  if(now-checked>3000){checked=now;heal()}
   if(run)run.remain=run.endAt-now;if(now%2000<250)saveRun()}
 setInterval(tick,200);
 function clock(){const s=list[run.i],ms=run.paused?run.remain:run.endAt-Date.now(),t=Math.max(0,Math.ceil(ms/1000)),q=t>=100?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):t;
@@ -246,8 +271,9 @@ function finish(){hush();const log=Object.keys(run.log).map(Number).sort((a,b)=>
   if(all){snd.done();say(w$('Workout complete. Great work.','done'))}
   closeRun(log.length?'done':'workouts')}
 function closeRun(v){run=null;for(const f in bufs)if(f!=='words')delete bufs[f];saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
-function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=Date.now();run.endAt=Date.now()+run.remain;stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();try{lock?.release()}catch{}}saveRun();paint()}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&live()){wakeAudio();stayAwake();tick()}});
+function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=checked=Date.now();run.endAt=Date.now()+run.remain;stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();try{lock?.release()}catch{}}saveRun();paint()}
+const back=()=>{if(document.visibilityState!=='visible')return;heal(true);if(live()){stayAwake();tick()}};
+document.addEventListener('visibilitychange',back);addEventListener('pageshow',e=>{if(e.persisted)back()});
 
 /* ---------- input ---------- */
 function setStep(k,v){const[t,id]=[k.slice(0,k.indexOf(':')),k.slice(k.indexOf(':')+1)];
