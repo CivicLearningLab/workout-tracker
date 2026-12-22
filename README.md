@@ -1,6 +1,6 @@
 # Rack & Run
 
-A guided timer for heavy, medium and light workouts, with recovery and SI joint sessions, a weight log and a run log.
+A guided timer for heavy, medium and light workouts, with recovery days, short relief sessions by body area, a weight log and a run log.
 
 Open it on an iPhone at https://civiclearninglab.github.io/workout-tracker/, then use Share, Add to Home Screen. Your log is saved only on your own device.
 
