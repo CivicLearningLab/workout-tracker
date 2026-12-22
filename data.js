@@ -1,5 +1,6 @@
 // Exercise library. intro = how to set up, said before the first set. cues = one per round, said mid-set.
 // bar:1 shows the plates to load on each side.
+// s:3 = sore-day moves, done slow and light. Reps count per side for side:1 (one side, then a switch call halfway) and side:2 (alternating).
 const LIB={
 deadlift:{n:'Deadlift',s:0,bar:1,intro:'Bar over the middle of your feet, shins close. Hips back, chest up, flat back. Take a big breath, brace your core, and push the floor away.',cues:['Core tight. Keep the bar close to your legs.','Flat back. Hips and shoulders rise together.','Stand tall at the top. Squeeze your glutes, no leaning back.']},
 squat:{n:'Back squat',s:0,bar:1,intro:'Bar across your upper back, feet about shoulder width, toes slightly out. Breathe in, brace, then sit down between your hips.',cues:['Chest up, core tight. Knees track over your toes.','Whole foot on the floor. Drive up through the middle of your foot.','Brace before every rep. Stay in control on the way down.']},
@@ -23,13 +24,34 @@ lateral:{n:'Lateral raise',s:2,intro:'Light weights at your sides, slight bend i
 triceps:{n:'Overhead triceps extension',s:2,intro:'Weight overhead, elbows pointing forward. Bend only at the elbows, then straighten.',cues:['Elbows stay close to your head.','Ribs down, core tight.','Full stretch, then squeeze.']},
 skull:{n:'Lying triceps extension',s:2,bar:1,intro:'Lie down with the bar over your shoulders. Bend your elbows to bring it toward your forehead, then press back up.',cues:['Upper arms stay still.','Elbows in, not flared.','Slow down, strong up.']},
 shrug:{n:'Shrug',s:2,bar:1,intro:'Stand tall with the weight at your thighs. Lift your shoulders straight up, hold for a beat, and lower.',cues:['Straight up and down. No rolling.','Pause at the top.','Core tight, chin neutral.']},
-calf:{n:'Calf raise',s:2,bar:1,intro:'Weight on the balls of your feet. Rise as high as you can, pause, and lower slowly.',cues:['Pause at the top.','Full range, all the way down.','Stand tall, core tight.']}
+calf:{n:'Calf raise',s:2,bar:1,intro:'Weight on the balls of your feet. Rise as high as you can, pause, and lower slowly.',cues:['Pause at the top.','Full range, all the way down.','Stand tall, core tight.']},
+squatsit:{n:'Deep squat shift',s:3,side:2,intro:'Hold a light weight at your chest. Sit into the deepest squat that feels okay, then shift slowly from one hip to the other.',cues:['Heels down, chest tall. Use your elbows to ease your knees out.','Breathe out as you shift. Come up higher if your knees complain.']},
+hipflexor:{n:'Half-kneeling hip rock',s:3,side:1,intro:'Kneel on one knee, weight at your chest. Squeeze the glute on the kneeling side, then rock gently forward and back.',cues:['Tuck your hips under first. Feel the front of the back hip.','Ribs down. Small, slow rocks.']},
+deadbug:{n:'Weighted dead bug',s:3,side:2,intro:'Lie on your back, weight held over your chest, knees up. Lower one heel to the floor, bring it back, then the other.',cues:['Low back stays pressed into the floor.','Breathe out as the heel goes down.']},
+march:{n:'Suitcase march',s:3,side:1,intro:'Stand tall with the weight in one hand. March slowly on the spot. One rep is a step with each foot.',cues:['Do not lean toward the weight. Stay tall.','Pause with each knee up. Steady hips.']},
+ninety:{n:'90/90 hip switch',s:3,side:2,intro:'Sit with both knees bent to one side, weight at your chest. Turn your knees slowly over to the other side.',cues:['Sit tall. Put the weight down and use your hands if you need to.','Move slowly, and pause for a breath on each side.']},
+sidebend:{n:'Slow side bend',s:3,side:1,intro:'Stand tall, weight in one hand. Slide it down your leg until your other side stretches, then pull yourself back up.',cues:['Straight down the side. Do not tip forward.','Two seconds down, a short pause, two seconds up.']},
+halo:{n:'Halo',s:3,side:2,intro:'Hold a light weight in both hands at your chest. Circle it slowly around your head, then go back the other way.',cues:['Keep it close to your head. Ribs down.','Big, smooth circles. Shoulders away from your ears.']},
+pullover:{n:'Floor pullover',s:3,intro:'Lie on your back, knees bent, weight over your chest. Reach it slowly overhead, take a breath in the stretch, and bring it back.',cues:['Four seconds back, a breath, then three seconds up.','Ribs stay down. Only go as far as feels good.']},
+extrot:{n:'Side-lying rotation',s:3,side:1,intro:'Lie on your side, top elbow bent and tucked to your ribs. Use a very light weight, or none. Rotate your hand up, then lower slowly.',cues:['Elbow stays glued to your side.','Slow on the way down. This one should feel easy.']},
+windmill:{n:'Half-kneeling windmill',s:3,side:1,intro:'Kneel on one knee, weight in the hand by the floor. Reach your other arm to the ceiling, then slide the weight down as your chest opens.',cues:['Look up at your top hand. Move from your hips.','Breathe out on the way down. No forcing it.']},
+slowcalf:{n:'Slow calf raise',s:3,intro:'Stand with the weight in one hand and your other hand on a wall. Rise for three seconds, hold for two, and lower for four.',cues:['Three up, hold for two, four down.','Press through your big toe. Heels all the way down.']},
+anklerock:{n:'Weighted ankle rock',s:3,side:1,intro:'Kneel on one knee, weight resting on your front thigh. Drive that knee slowly past your toes, then ease back.',cues:['Front heel stays on the floor.','Pause at the front and let the ankle stretch.']},
+kickstand:{n:'Staggered hinge',s:3,side:1,intro:'Most of your weight on one leg, other toes just behind. Hold the weight and push your hips back until your hamstring stretches.',cues:['Hips back, flat back, soft knee.','Slow down, easy up. Stop at a mild stretch.']},
+sideshift:{n:'Side lunge shift',s:3,side:2,intro:'Feet wide, weight at your chest. Sit toward one side while the other leg stays long, then shift slowly across.',cues:['Feel the inside of the long leg.','Stay as high as you need to. Both feet flat.']},
+bridgehold:{n:'Glute bridge hold',s:3,intro:'Lie on your back, knees bent, weight resting on your hips. Lift your hips, hold for five seconds, and lower slowly.',cues:['Hold for five. Squeeze your glutes, not your low back.','Ribs down. Push through your heels.']},
+sideplank:{n:'Side plank lift',s:3,side:1,intro:'Lie on your side, propped on your elbow with your knees bent. Lift your hips, pause, and lower. Rest the weight on your top hip if you want more.',cues:['Elbow under your shoulder. Long neck.','Straight line from knees to head at the top.']}
 };
 const R=()=>[{w:50,r:50,reps:12},{w:40,r:40,reps:10},{w:30,r:30,reps:8}];
 const G=(...a)=>['Heavy','Medium','Light'].map((n,i)=>({n,ex:a[i],rounds:R()}));
+// Sore-day shape: slow reps in a full minute, 2 rounds. The first rests are longer so the coach can explain the next move.
+const M=(...a)=>a.map(([n,...ex])=>({n,ex,rounds:[{w:60,r:30,reps:6},{w:60,r:20,reps:6}]}));
 const STARTERS=[
 {id:'hml-1',name:'Deadlift and squat day',ready:20,reset:120,groups:G(['deadlift','squat'],['press','row'],['curl','upright'])},
 {id:'hml-2',name:'Front squat and hinge day',idea:1,ready:20,reset:120,groups:G(['frontsquat','rdl'],['bench','pendlay'],['hammer','lateral'])},
-{id:'hml-3',name:'Sumo and lunge day',idea:1,ready:20,reset:120,groups:G(['sumo','lunge'],['pushpress','row'],['curl','triceps'])}];
+{id:'hml-3',name:'Sumo and lunge day',idea:1,ready:20,reset:120,groups:G(['sumo','lunge'],['pushpress','row'],['curl','triceps'])},
+{id:'sore-1',name:'Hips and core',easy:1,ready:25,reset:45,groups:M(['Hips','squatsit','hipflexor'],['Core','deadbug','march'],['Loosen up','ninety','sidebend'])},
+{id:'sore-2',name:'Shoulders and upper back',easy:1,ready:25,reset:45,groups:M(['Shoulders','halo','extrot'],['Upper back','pullover','windmill'],['Core','deadbug','march'])},
+{id:'sore-3',name:'Ankles, hamstrings and glutes',easy:1,ready:25,reset:45,groups:M(['Ankles','slowcalf','anklerock'],['Legs','kickstand','sideshift'],['Glutes and core','bridgehold','sideplank'])}];
 // Recorded coach clips, e.g. 'deadlift-intro':'clips/deadlift-intro.mp3' or 'deadlift-cue0'. Lines with no clip use the spoken voice.
 const CLIPS={};

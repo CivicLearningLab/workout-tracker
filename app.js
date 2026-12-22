@@ -61,6 +61,7 @@ const mins=w=>Math.round(steps(w).reduce((a,s)=>a+s.d,0)/60),setsOf=w=>steps(w).
 function plates(x,w){if(!ex(x).bar||w==null||w==='')return'';const b=barW();if(w<b)return'';if(w==b)return'Empty bar';
   let r=(w-b)/2;const o=[];for(const p of P().unit==='kg'?[25,20,15,10,5,2.5,1.25]:[45,35,25,10,5,2.5]){while(r>=p-1e-9){o.push(p);r-=p}}
   return r>1e-6?'Does not load evenly on a '+b+' bar':o.join(' + ')+' each side'}
+const side=x=>ex(x).side?' each side':'';
 const amt=w=>w==null?'':w+' '+P().unit;
 
 /* ---------- views ---------- */
@@ -68,16 +69,16 @@ let view='workouts',sel=null,plan={},ed=null,doneId=null;
 const live=()=>!$('run').hidden;
 const col=i=>'c'+i%5;
 function flag(w){return`<div class="flag">${w.groups.map((g,i)=>{const m=Math.max(...g.rounds.map(r=>r.w));return`<div class="${col(i)}"><h2>${esc(g.n)}</h2>${g.ex.map(x=>`<p>${esc(ex(x).n)}</p>`).join('')}<div class="bars" title="${g.rounds.map(r=>r.w+' seconds, '+r.reps+' reps').join('; ')}">${g.rounds.map(r=>g.ex.map(()=>`<i style="height:${r.w/m*100}%"></i>`).join('')).join('')}</div></div>`}).join('')}</div>`}
-const cur=()=>wk(sel)||wk(sessions()[0]?.wid)||workouts()[0];
+const cur=()=>wk(sel)||wk(sessions().find(s=>!wk(s.wid)?.easy)?.wid)||workouts()[0];
 const V={
 workouts(){const w=cur();if(!w)return`<div class="wrap"><h1>No workouts yet</h1><p class="muted" style="margin:10px 0 18px">Start with a heavy, medium, light shape and pick your lifts.</p><button class="main" data-a="new">New workout</button></div>`;
  const l=sessions().find(s=>s.wid===w.id),r=w.groups[0].rounds;
- return`<div class="wrap"><h1>${esc(w.name)}</h1><p class="muted" style="margin-top:6px">${mins(w)} minutes, ${setsOf(w)} sets. ${r.map(q=>q.reps).join(', ')} reps in ${r.map(q=>q.w).join(', ')} seconds.${l?' Last done '+day(l.at)+'.':''}</p></div>
+ return`<div class="wrap"><h1>${esc(w.name)}</h1><p class="muted" style="margin-top:6px">${mins(w)} minutes, ${setsOf(w)} sets. ${w.easy?'Light and slow, for days when you are too sore to lift.':r.map(q=>q.reps).join(', ')+' reps in '+r.map(q=>q.w).join(', ')+' seconds.'}${l?' Last done '+day(l.at)+'.':''}</p></div>
  ${flag(w)}<button class="main start" data-a="setup">Set weights and start</button>
  <div class="wrap"><div class="row" style="margin-top:14px"><button data-a="edit" data-id="${esc(w.id)}">Edit exercises and times</button><button data-a="dup" data-id="${esc(w.id)}">Duplicate</button></div>
- <div class="sec"><h2>All workouts</h2>${workouts().map(q=>`<div class="wk"><button data-a="pick" data-id="${esc(q.id)}" ${q.id===w.id?'aria-current="true"':''}><span class="mini">${q.groups.map((g,i)=>`<i class="${col(i)}"></i>`).join('')}</span><span><b>${esc(q.name)}</b><br><span class="muted" style="font-weight:400;font-size:15px">${q.idea?'Suggested. ':''}${esc(q.groups.map(g=>g.ex.map(x=>ex(x).n).join(', ')).join(', '))}</span></span></button></div>`).join('')}
- <button data-a="new" style="margin-top:16px">New workout</button></div></div>`},
-setup(){const w=cur();return`<div class="wrap"><button data-a="tab" data-v="workouts">Back</button><h1 style="margin-top:14px">Today's weights</h1><p class="muted" style="margin-top:6px">Total weight including the bar. You can change it between sets, or leave it blank.</p>
+ ${[['Lifting days',q=>!q.easy],['Sore days',q=>q.easy]].map(([h,f])=>{const a=workouts().filter(f);return a.length?`<div class="sec"><h2>${h}</h2>${a.map(q=>`<div class="wk"><button data-a="pick" data-id="${esc(q.id)}" ${q.id===w.id?'aria-current="true"':''}><span class="mini">${q.groups.map((g,i)=>`<i class="${col(i)}"></i>`).join('')}</span><span><b>${esc(q.name)}</b><br><span class="muted" style="font-weight:400;font-size:15px">${q.idea?'Suggested. ':''}${esc(q.groups.map(g=>g.ex.map(x=>ex(x).n).join(', ')).join(', '))}</span></span></button></div>`).join('')}</div>`:''}).join('')}
+ <div><button data-a="new" style="margin-top:16px">New workout</button></div></div>`},
+setup(){const w=cur();return`<div class="wrap"><button data-a="tab" data-v="workouts">Back</button><h1 style="margin-top:14px">Today's weights</h1><p class="muted" style="margin-top:6px">${w.easy?`One light dumbbell or kettlebell is enough, about ${P().unit==='kg'?'2 to 7 kilos':'5 to 15 pounds'}. Leave a weight blank to use none. It should feel easy, like a 3 or 4 out of 10. Skip any move that hurts sharply. Dark urine or bad swelling after hard training means see a doctor that day.`:'Total weight including the bar. You can change it between sets, or leave it blank.'}</p>
  ${w.groups.map((g,i)=>`<div class="tag ${col(i)}"><h3>${esc(g.n)}</h3></div>${[...new Set(g.ex)].map(x=>loadRow(x,plan[x])).join('')}`).join('')}
  <p style="margin:22px 0 12px">Before you start: play your music, turn silent mode off, and ${HOSTED&&'wakeLock' in navigator?'keep this app open. Your screen stays on during the workout. If it cannot, a warning shows under the timer.':`set your phone's Auto-Lock to Never (Settings, Display &amp; Brightness). If the screen locks, the calls stop.`} <a href="https://music.amazon.com" target="_blank" rel="noopener">Open Amazon Music</a></p>
  <div class="row"><button data-a="test">Test the sound</button></div></div><button class="main start" style="margin-top:20px" data-a="go">Start workout</button>`},
@@ -85,7 +86,7 @@ progress(){const ss=sessions(),by={};[...ss].reverse().forEach(s=>s.log.forEach(
  if(!ss.length)return`<div class="wrap"><h1>Your lifts will build up here</h1><p class="muted" style="margin:10px 0 18px;max-width:55ch">Finish a workout and every set is logged with its weight and reps. Then you can compare your first, best and latest weight for each lift.</p><button class="main" data-a="tab" data-v="workouts">Go to workouts</button></div>`;
  return`<div class="wrap"><h1>${ss.length} workout${ss.length>1?'s':''} logged</h1><table style="margin-top:18px"><thead><tr><th>Top weight</th><th>First</th><th>Latest</th><th>Best</th></tr></thead><tbody>${Object.values(by).map(b=>{const a=Object.values(b.a);return`<tr><td>${esc(b.n)}</td><td>${a[0]}</td><td>${a[a.length-1]}</td><td>${Math.max(...a)} ${esc(b.u)}</td></tr>`}).join('')}</tbody></table>
  <div class="sec"><div class="row"><h2 class="grow">History</h2><button data-a="copy">Copy as spreadsheet</button></div>${ss.map(s=>`<details><summary><b>${esc(s.name)}</b><br><span class="muted">${day(s.at)}, ${many(s.log.length,'set')}, ${Math.max(1,Math.round(s.secs/60))} min</span></summary>${sessionForm(s)}<button data-a="delses" data-id="${esc(s.id)}" style="margin:12px 0">Delete this workout</button></details>`).join('')}</div></div>`},
-done(){const s=S.sessions[doneId];const v=s.log.reduce((a,e)=>a+(e.w||0)*e.reps,0);return`<div class="wrap"><h1>Workout done</h1><p style="margin:8px 0 18px;font-size:19px">${many(s.log.length,'set')} in ${many(Math.max(1,Math.round(s.secs/60)),'minute')}${v?', '+Math.round(v).toLocaleString()+' '+s.unit+' lifted in total':''}. Fix anything that was off.</p>${sessionForm(s)}<p class="muted" id="sy" style="margin:12px 0">${syncText()}</p><button class="main" data-a="tab" data-v="workouts">Finish</button></div>`},
+done(){const s=S.sessions[doneId];const v=s.log.reduce((a,e)=>a+(e.w||0)*e.reps*(ex(e.x).side?2:1),0);return`<div class="wrap"><h1>Workout done</h1><p style="margin:8px 0 18px;font-size:19px">${many(s.log.length,'set')} in ${many(Math.max(1,Math.round(s.secs/60)),'minute')}${v?', '+Math.round(v).toLocaleString()+' '+s.unit+' lifted in total':''}. Fix anything that was off.</p>${sessionForm(s)}<p class="muted" id="sy" style="margin:12px 0">${syncText()}</p><button class="main" data-a="tab" data-v="workouts">Finish</button></div>`},
 sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="${n}" id="${n}-${v}" value="${v}" ${String(p[n])===v?'checked':''}><span>${t}<small>${d}</small></span></label>`;
  return`<div class="wrap" style="max-width:680px"><h1>Sound and setup</h1>
  <fieldset><legend>Coaching</legend>${o('coach','full','Full coaching','Calls every change, explains each lift the first time, and gives a form cue during each set.')}${o('coach','short','Calls only','Says what is next and when to go. No form tips.')}${o('coach','none','Beeps only','No voice.')}</fieldset>
@@ -96,7 +97,7 @@ sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="$
  <fieldset><legend>Weights</legend>${o('unit','lb','Pounds','Buttons step by 5.')}${o('unit','kg','Kilograms','Buttons step by 2.5.')}<label class="muted" for="bar">Bar weight</label><input id="bar" inputmode="decimal" value="${barW()}" style="max-width:120px;display:block"></fieldset>
  <fieldset><legend>Runs</legend>${o('dist','mi','Miles','Pace shows per mile.')}${o('dist','km','Kilometres','Pace shows per kilometre.')}</fieldset>
  <fieldset><legend>Your log</legend><p id="sy">${syncText()}</p>${HOSTED?`<div class="row" style="margin-top:12px"><button data-a="backup">Save a backup</button><button data-a="restore">Restore a backup</button></div>`:''}</fieldset></div>`},
-edit(){const w=ed;const opts=x=>['Heavy','Medium','Light'].map((g,i)=>`<optgroup label="${g} lifts">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
+edit(){const w=ed;const opts=x=>['Heavy lifts','Medium lifts','Light lifts','Sore-day moves'].map((g,i)=>`<optgroup label="${g}">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
  return`<div class="wrap"><div class="row"><button class="main" data-a="edone">Done</button><span class="muted">${mins(w)} minutes. Changes save as you go.</span></div>
  <label for="wn" style="display:block;margin-top:18px">Workout name</label><input id="wn" value="${esc(w.name)}" data-f="name">
  <div class="row" style="margin-top:12px"><label class="grow">Get ready, seconds<input id="wr" inputmode="numeric" data-f="ready" value="${w.ready}"></label><label class="grow">Reset between groups, seconds<input id="ws" inputmode="numeric" data-f="reset" value="${w.reset}"></label></div>
@@ -131,7 +132,7 @@ V.runs=()=>{const rs=runs(),d=draft,weeks=[...Array(6)].map((_,i)=>{const a=mond
  ${rs.length?`<div class="sec"><h2>Weekly distance</h2>${weeks.map((w,i)=>`<div class="wkb"><span>${i?w.a.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'This week'}</span><div><i style="width:${w.t/mx*100}%"></i></div><b>${dist(w.t)}</b></div>`).join('')}</div>
  <div class="sec"><h2>Your runs</h2>${rs.map(r=>`<div class="wk"><div style="flex:1"><b style="font-size:20px">${dist(far(r))}</b>${r.secs?` in ${clockOf(r.secs)}`:''}<br><span class="muted">${dt(r.day).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}${r.secs?', '+pace(r):''}${r.note?'. '+esc(r.note):''}</span></div><button data-a="runedit" data-id="${esc(r.id)}">Edit</button><button data-a="rundel" data-id="${esc(r.id)}" aria-label="Delete run">×</button></div>`).join('')}</div>`:`<p class="muted" style="margin-top:28px">Your runs, pace and weekly distance will show here after the first one.</p>`}</div>`};
 document.addEventListener('input',e=>{const k=e.target.dataset.r;if(k){draft[k]=e.target.value;saveDraft()}});
-function loadRow(x,w){const l=last(x);return`<div class="load"><div><b>${esc(ex(x).n)}</b><small data-pl="${esc(x)}">${plates(x,w)}</small>${l?`<small>Last time ${l.w} ${esc(l.unit)}${l.hit?', every rep done. Ready for more?':''}</small>`:''}</div>${stepper('w:'+x,w,'Weight for '+ex(x).n)}</div>`}
+function loadRow(x,w){const l=last(x);return`<div class="load"><div><b>${esc(ex(x).n)}</b><small data-pl="${esc(x)}">${plates(x,w)}</small>${l?`<small>Last time ${l.w} ${esc(l.unit)}${ex(x).s===3?'. Light is right.':l.hit?', every rep done. Ready for more?':''}</small>`:''}</div>${stepper('w:'+x,w,'Weight for '+ex(x).n)}</div>`}
 const stepper=(k,v,l)=>`<div class="step"><button data-a="dec" data-k="${esc(k)}" aria-label="Less">−</button><input id="s-${esc(k)}" data-s="${esc(k)}" inputmode="decimal" aria-label="${esc(l)}" value="${v??''}"><button data-a="inc" data-k="${esc(k)}" aria-label="More">+</button></div>`;
 function sessionForm(s){const by={};s.log.forEach((e,i)=>(by[e.x]??=[]).push([e,i]));return Object.values(by).map(a=>`<b>${esc(a[0][0].n)}</b><div class="sets">${a.map(([e,i])=>`<span><input id="${esc(s.id)}-${i}-w" aria-label="Weight, set ${e.r+1}" inputmode="decimal" data-f="sw" data-id="${esc(s.id)}" data-i="${i}" value="${e.w??''}" placeholder="${esc(s.unit)}"><b>×</b><input id="${esc(s.id)}-${i}-r" aria-label="Reps, set ${e.r+1}" inputmode="numeric" data-f="sr" data-id="${esc(s.id)}" data-i="${i}" value="${e.reps}"></span>`).join('')}</div>`).join('')+`<label>Notes<textarea id="${esc(s.id)}-n" rows="2" data-f="sn" data-id="${esc(s.id)}">${esc(s.note)}</textarea></label>`}
 function draw(top){$('app').innerHTML=V[view]();const t=['runs','progress','sound'].includes(view)?view:'workouts';document.querySelectorAll('#nav button').forEach(b=>b.dataset.v===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(top)scrollTo(0,0)}
@@ -146,7 +147,7 @@ window.claude?.use('tts').then(t=>{tts=t;if(t&&view==='sound')quietDraw()}).catc
 function wakeAudio(){try{if(navigator.audioSession)navigator.audioSession.type=P().mix?'ambient':'playback'}catch{}
   try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch{}}
 function beep(f,len,at=0,v=1){if(!ac||!P().vol)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(P().vol*v,t+.01);g.gain.setValueAtTime(P().vol*v,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}catch{}}
-const snd={go(){beep(1175,.6)},rest(){beep(520,.22);beep(390,.35,.26)},tick(){beep(880,.12)},done(){[523,659,784,1047].forEach((f,i)=>beep(f,i>2?.7:.18,i*.2))}};
+const snd={go(){beep(1175,.6)},rest(){beep(520,.22);beep(390,.35,.26)},tick(){beep(880,.12)},swap(){beep(780,.15);beep(1040,.25,.18)},done(){[523,659,784,1047].forEach((f,i)=>beep(f,i>2?.7:.18,i*.2))}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let node;
 function hush(){sayId++;try{speechSynthesis.cancel()}catch{}try{tts?.stop()}catch{}try{node?.stop()}catch{}}
@@ -165,20 +166,21 @@ let list=[],lock=null,lastTick=0,drawn=-1;
 const unitSay=()=>P().unit==='kg'?'kilos':'pounds';
 const nextWork=i=>{for(let j=i+1;j<list.length;j++)if(list[j].k==='work')return j;return-1},prevWork=i=>{for(let j=i-1;j>=0;j--)if(list[j].k==='work')return j;return-1};
 const firstTime=j=>list.findIndex(s=>s.k==='work'&&s.x===list[j].x)===j;
-const target=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+(w!=null?' at '+amt(w):'')};
-const targetSay=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+(w!=null?' at '+w+' '+unitSay():'')+'.'};
+const target=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+side(s.x)+(w!=null?' at '+amt(w):'')};
+const targetSay=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+side(s.x)+(w!=null?' at '+w+' '+unitSay():'')+'.'};
 const intro=j=>P().coach==='full'&&firstTime(j)?[ex(list[j].x).intro,list[j].x+'-intro']:[''];
 const cueOf=s=>{const c=ex(s.x).cues;return c.length?c[s.r%c.length]:''};
 async function stayAwake(){if(!run||run.paused)return;try{lock=await navigator.wakeLock.request('screen');$('rw').textContent=''}catch{if(document.visibilityState==='visible')$('rw').textContent='Your screen may lock and stop the sound. Set Auto-Lock to Never.'}}
 function openRun(){list=steps(run.w);$('run').hidden=false;$('nav').hidden=$('top').hidden=true;drawn=-1;$('st').innerHTML=list.map(s=>`<i class="${s.k==='work'?'':'r'}" style="flex:${s.d}"></i>`).join('');paint()}
 function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();list=steps(w);lastTick=Date.now();run.endAt=Date.now()+list[0].d*1000;openRun();announce();stayAwake();saveRun()}
 function announce(){const s=list[run.i],n=nextWork(run.i),e=n>=0&&ex(list[n].x);
-  if(s.k==='work'){snd.go();say(['Go. '+s.reps+' reps.'])}
+  if(s.k==='work'){snd.go();say(['Go. '+s.reps+' reps'+side(s.x)+'.'])}
   else if(s.k==='rest'){snd.rest();say(['Rest. Next, '+e.n+'. '+targetSay(n)],intro(n))}
   else if(s.k==='reset'){snd.rest();const g=run.w.groups[s.g];say([run.w.groups[s.g-1].n+' group done. Catch your breath and reset your weights. '+g.n+' is next: '+g.ex.map(x=>ex(x).n).join(' and ')+'.'],s.d<50?intro(n):[''])}
   else say(['Get ready. First up, '+e.n+'. '+targetSay(n)],intro(n))}
 function events(s,was,now){const x=t=>was>t&&now<=t,n=nextWork(run.i);
   if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-8))say([cueOf(s),s.x+'-cue'+s.r%Math.max(1,ex(s.x).cues.length)]);
+  if(s.k==='work'&&ex(s.x).side===1&&x(s.d/2)){snd.swap();say(['Switch sides.'])}
   if(s.k==='reset'&&s.d>=50&&x(35))say(['Thirty seconds. First up, '+ex(list[n].x).n+'. '+targetSay(n)],intro(n));
   if(x(10)&&s.d>=20&&s.k!=='ready')say([s.k==='work'?'Ten seconds.':'Ten seconds. Get set for '+ex(list[n].x).n+'.']);
   if(x(3)||x(2)||x(1))snd.tick()}
@@ -197,6 +199,7 @@ function tick(){if(!run||run.paused||!live())return;const now=Date.now(),was=(ru
 setInterval(tick,200);
 function clock(){const s=list[run.i],ms=run.paused?run.remain:run.endAt-Date.now(),t=Math.max(0,Math.ceil(ms/1000)),q=t>=100?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):t;
   if($('dn').textContent!==String(q)){$('dn').textContent=q;$('dn').setAttribute('font-size',String(q).length>3?68:94)}
+  if(s.k==='work'&&ex(s.x).side===1)$('dt').textContent=ms>s.d*500?'First side':'Second side';
   document.querySelector('#disc .pr').setAttribute('stroke-dasharray',Math.max(0,Math.min(100,ms/s.d/10))+' 100')}
 function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w.groups[s.g],R=$('run');
   R.dataset.p=s.k;R.className=col(s.g);R.dataset.c=s.g%5;
@@ -204,8 +207,8 @@ function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w
   const up=s.k==='work'?s:list[n];
   $('rg').textContent=`${g.n}, round ${up.r+1} of ${g.rounds.length}`;
   $('rh').textContent=s.k==='work'?ex(s.x).n:({ready:'Get ready',rest:'Rest',reset:'Reset weights'})[s.k];
-  $('rs').textContent=s.k==='work'?target(run.i):s.k==='reset'?`Then ${ex(list[n].x).n}, ${list[n].reps} reps`:`Next: ${ex(list[n].x).n}, ${target(n)}`;
-  $('dt').textContent=s.k==='work'?'Work':({ready:'Starts in',rest:'Rest',reset:'Reset'})[s.k];$('db').textContent=(s.k==='work'?s.reps:up.reps)+' reps';
+  $('rs').textContent=s.k==='work'?target(run.i):s.k==='reset'?`Then ${ex(list[n].x).n}, ${list[n].reps} reps${side(list[n].x)}`:`Next: ${ex(list[n].x).n}, ${target(n)}`;
+  $('dt').textContent=s.k==='work'?'Work':({ready:'Starts in',rest:'Rest',reset:'Reset'})[s.k];$('db').textContent=up.reps+(side(up.x)||' reps');
   $('rc').textContent=s.k==='work'?cueOf(s):firstTime(n)?ex(list[n].x).intro:cueOf(list[n]);
   if(drawn!==run.i||s.k==='work'){drawn=run.i;const l=p>=0&&run.log[p];
     $('rl').innerHTML=(s.k==='rest'||s.k==='reset')&&l?`<b>Log ${esc(ex(list[p].x).n)}, round ${list[p].r+1}</b><div class="logs"><label>Weight (${P().unit})${stepper('lw:'+p,l.w,'Weight lifted')}</label><label>Reps done${stepper('lr:'+p,l.reps,'Reps done')}</label></div>`+(s.k==='reset'?`<h3 style="margin-top:18px">Load for ${esc(g.n)}</h3>${[...new Set(g.ex)].map(x=>loadRow(x,run.weights[x])).join('')}`:''):s.k==='work'&&n>=0?`<p style="text-align:center;font-weight:600">Then ${list[run.i+1]?.k==='reset'?'reset your weights':esc(ex(list[n].x).n)}</p>`:''}
