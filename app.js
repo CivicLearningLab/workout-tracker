@@ -173,7 +173,7 @@ function catchUp(){if(!run||run.paused||!live())return;const s=list[run.i],left=
   const head=[w$(s.k==='rest'?'Rest. Next up:':'Get ready. First up:',s.k==='rest'?'rest':'ready'),...nextP(n)];say(...(left<15?head:explain(head,n,left)))}
 addEventListener('click',()=>{if(!ac)return;if(dead){try{newAudio()}catch{return}resume();heal()}else if(ac.state!=='running')resume()},true);
 function beep(f,len,at=0,v=1){if(!ac||!P().vol)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(P().vol*v,t+.01);g.gain.setValueAtTime(P().vol*v,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}catch{}}
-const snd={go(){beep(1175,.6)},rest(){beep(520,.22);beep(390,.35,.26)},tick(){beep(880,.12)},swap(){beep(780,.15);beep(1040,.25,.18)},done(){[523,659,784,1047].forEach((f,i)=>beep(f,i>2?.7:.18,i*.2))}};
+const snd={go(){beep(1175,.6)},rest(){beep(520,.22);beep(390,.35,.26)},tick(){beep(880,.12)},hold(){beep(698,.4)},off(){beep(494,.12);beep(392,.28,.15)},swap(){beep(780,.15);beep(1040,.25,.18)},done(){[523,659,784,1047].forEach((f,i)=>beep(f,i>2?.7:.18,i*.2))}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let node,talking=false;
 const setTalking=v=>{talking=v;Music.duck(v)};
@@ -184,7 +184,7 @@ const getFile=f=>raws[f]??=fetch('clips/'+f+'.mp3?v='+VOICE[f].v).then(r=>{if(!r
 // Decoded at the recording's own rate, which halves the memory it takes.
 const decode=b=>{try{return new OfflineAudioContext(1,1,24000).decodeAudioData(b)}catch{return ac.decodeAudioData(b)}};
 const getClip=f=>bufs[f]??=getFile(f).then(b=>decode(b.slice(0))).then(b=>{delete raws[f];return b}).catch(e=>{delete bufs[f];throw e});
-const filesFor=w=>typeof VOICE==='undefined'||P().voice!=='coach'||P().coach==='none'?[]:['words',P().unit,...new Set(w.groups.flatMap(g=>g.ex))].filter(f=>VOICE[f]);
+const filesFor=w=>typeof VOICE==='undefined'||P().voice!=='coach'||P().coach==='none'?[]:['words',P().unit,...(w.groups.some(g=>g.ex.some(x=>ex(x).hold))?['holds']:[]),...new Set(w.groups.flatMap(g=>g.ex))].filter(f=>VOICE[f]);
 const fetchVoice=w=>filesFor(w).forEach(f=>bufs[f]||getFile(f).catch(()=>{}));
 const loadVoice=w=>filesFor(w).forEach(f=>getClip(f).catch(()=>{}));
 async function clip({f,at},me){try{const b=await Promise.race([getClip(f),wait(3000).then(()=>{throw 0})]);if(me!==sayId)return true;
@@ -220,7 +220,7 @@ const nextWork=i=>{for(let j=i+1;j<list.length;j++)if(list[j].k==='work')return 
 const firstTime=j=>list.findIndex(s=>s.k==='work'&&s.x===list[j].x)===j;
 const target=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+side(s.x)+(w!=null?' at '+amt(w):'')};
 // Spoken parts
-const w$=(t,k)=>[t,'words.'+k],nameP=(x,end='.')=>[ex(x).n+end,x+'.name'];
+const w$=(t,k,f='words')=>[t,f+'.'+k],nameP=(x,end='.')=>[ex(x).n+end,x+'.name'];
 const repsP=s=>[w$(s.reps+' reps'+(ex(s.x).side?'':'.'),'r'+s.reps),...(ex(s.x).side?[w$('each side.','side')]:[])];
 const nextP=j=>{const s=list[j],w=run.weights[s.x];return[nameP(s.x),...repsP(s),...(w!=null?[['At '+w+' '+unitSay()+'.',P().unit+'.'+w,1]]:[])]};
 // The full explanation comes before an exercise's first set if it fits in the seconds left. Otherwise the short one does.
@@ -237,9 +237,22 @@ function announce(){const s=list[run.i],n=nextWork(run.i);
     const head=[[b+' group done.','words.g-'+b,1],g.ex.every(bare)?w$('Rest. Next up:','rest'):w$('Catch your breath, and reset your weights. Next up:','breath'),...xs.flatMap((x,i)=>i&&i===xs.length-1?[w$('and','and'),nameP(x)]:[nameP(x)])];
     say(...(s.d<50?explain(head,n,s.d):head))}
   else say(...explain([w$('Get ready. First up:','ready'),...nextP(n)],n,s.d))}
+// When to hold and ease off in a set of held reps, in seconds from its start. Empty if the holds don't fit the set's time.
+// Each side starts with 3 seconds to get into place. Spare time in a rep goes mostly to moving into the hold.
+const holdPlan=s=>{const e=ex(s.x),h=e.hold;if(s.k!=='work'||!h)return[];
+  const sides=e.side===1?2:1,len=s.d/sides,n=s.reps*(e.side===2?2:1),spare=(len-3)/n-h;if(spare<1)return[];
+  return[...Array(sides*n)].map((_,i)=>{const r=i%n,on=Math.floor(i/n)*len+3+r*(h+spare)+spare*.6;return{on,off:on+h,r,n,h}})};
+// Every hold gets sounds. Long holds are also called by voice each time, short ones only for the first rep on each side.
+function holdCalls(s,x){for(const{on,off,r,n,h}of holdPlan(s)){const talk=h>=10||!r,left=n-r-1;
+  if(x(s.d-on)){snd.hold();if(talk)say(w$('Hold.','hold','holds'))}
+  // The last hold on a side runs into the switch or rest sound, which ends it.
+  if(left&&x(s.d-off)){snd.off();if(talk)say(h<10?w$('And ease off.','off','holds'):left>1?w$('Ease off, and again.','again','holds'):w$('Ease off. One more.','more','holds'))}}}
+// Form cues come 8 seconds in, or for short holds once the first one has been called.
+const cueAt=s=>{const p=holdPlan(s)[0];return p&&p.h<10?p.off+1.6:8};
 function events(s,was,now){const x=t=>was>t&&now<=t,n=nextWork(run.i);
-  if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-8)){const c=s.r%Math.max(1,ex(s.x).cues.length);say([cueOf(s),s.x+'.cue'+c])}
+  if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-cueAt(s))){const c=s.r%Math.max(1,ex(s.x).cues.length);say([cueOf(s),s.x+'.cue'+c])}
   if(s.k==='work'&&ex(s.x).side===1&&x(s.d/2)){snd.swap();say(w$('Switch sides.','swap'))}
+  holdCalls(s,x);
   if(s.k==='reset'&&s.d>=50&&x(35))say(...explain([w$('Thirty seconds. First up:','thirty'),...nextP(n)],n,35));
   // The ten-second call never cuts off an explanation. The last three beeps still play.
   if(x(10)&&s.d>=20&&s.k!=='ready'&&(s.k==='work'||!talking))s.k==='work'?say(w$('Ten seconds.','ten')):say(w$('Ten seconds. Get set for','set'),nameP(list[n].x));
@@ -261,6 +274,7 @@ setInterval(tick,200);
 function clock(){const s=list[run.i],ms=run.paused?run.remain:run.endAt-Date.now(),t=Math.max(0,Math.ceil(ms/1000)),q=t>=100?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):t;
   if($('dn').textContent!==String(q)){$('dn').textContent=q;$('dn').setAttribute('font-size',String(q).length>3?68:94)}
   if(s.k==='work'&&ex(s.x).side===1)$('dt').textContent=ms>s.d*500?'First side':'Second side';
+  if(s.k==='work'&&ex(s.x).hold){const p=holdPlan(s),at=s.d-ms/1000,i=p.findIndex(h=>at<h.off),h=p[i];if(h)$('db').textContent=at<h.on?(h.r?'Ease off':'Get set'):`Hold ${h.r+1} of ${h.n}`}
   document.querySelector('#disc .pr').setAttribute('stroke-dasharray',Math.max(0,Math.min(100,ms/s.d/10))+' 100')}
 function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w.groups[s.g],R=$('run');
   R.dataset.p=s.k;R.className=col(s.g);R.dataset.c=s.g%5;
