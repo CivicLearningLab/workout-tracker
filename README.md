@@ -1,4 +1,4 @@
-# Workout tracker
+# Rack & Run
 
 A guided timer for heavy, medium and light workouts, with a weight log and a run log.
 
