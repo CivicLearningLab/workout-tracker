@@ -1,6 +1,6 @@
 // Exercise library. how = the spoken explanation before the first set. intro = shorter, shown on screen, and said when there is no time for how. cues = one per round, said mid-set.
 // bar:1 shows the plates to load on each side.
-// s:3 = sore-day moves, done slow and light. Reps count per side for side:1 (one side, then a switch call halfway) and side:2 (alternating).
+// s:3 = recovery-day moves, done slow and light. Reps count per side for side:1 (one side, then a switch call halfway) and side:2 (alternating).
 const LIB={
 deadlift:{n:'Deadlift',s:0,bar:1,how:'This works your hamstrings, glutes and back. Stand with the bar over the middle of your feet. Push your hips back and grip just outside your legs, chest up, back flat. Take a breath, brace, and push the floor away until you stand tall. Lower it the same way, hips first.',intro:'Bar over the middle of your feet, shins close. Hips back, chest up, flat back. Take a big breath, brace your core, and push the floor away.',cues:['Core tight. Keep the bar close to your legs.','Flat back. Hips and shoulders rise together.','Stand tall at the top. Squeeze your glutes, no leaning back.']},
 squat:{n:'Back squat',s:0,bar:1,how:'This works your thighs, glutes and core. Set the bar across your upper back, not on your neck. Feet about shoulder width, toes slightly out. Take a breath, brace, and sit down between your hips, as low as you can with a flat back. Then drive up through your whole foot.',intro:'Bar across your upper back, feet about shoulder width, toes slightly out. Breathe in, brace, then sit down between your hips.',cues:['Chest up, core tight. Knees track over your toes.','Whole foot on the floor. Drive up through the middle of your foot.','Brace before every rep. Stay in control on the way down.']},
@@ -44,7 +44,7 @@ sideplank:{n:'Side plank lift',s:3,side:1,how:'This works the sides of your core
 };
 const R=()=>[{w:50,r:50,reps:12},{w:40,r:40,reps:10},{w:30,r:30,reps:8}];
 const G=(...a)=>['Heavy','Medium','Light'].map((n,i)=>({n,ex:a[i],rounds:R()}));
-// Sore-day shape: slow reps in a full minute, 2 rounds. The first rests are longer so the coach can explain the next move.
+// Recovery-day shape: slow reps in a full minute, 2 rounds. The first rests are longer so the coach can explain the next move.
 const M=(...a)=>a.map(([n,...ex])=>({n,ex,rounds:[{w:60,r:30,reps:6},{w:60,r:20,reps:6}]}));
 const STARTERS=[
 {id:'hml-1',name:'Deadlift and squat day',ready:30,reset:120,groups:G(['deadlift','squat'],['press','row'],['curl','upright'])},
