@@ -1,0 +1,282 @@
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clone=o=>JSON.parse(JSON.stringify(o)),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const num=(v,lo,hi)=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?Math.min(hi,Math.max(lo,n)):null};
+
+/* ---------- saving: this device first, then the account. Newest edit wins. ---------- */
+// HOSTED is set only by build-hosted.sh. The private Claude page leaves it undefined.
+const HOSTED=!!window.HOSTED;
+const KEY='hml-v1',KINDS=['workouts','exercises','sessions','runs','prefs'];
+let S={workouts:{},exercises:{},sessions:{},runs:{},prefs:{}},run=null,base=null,sync='local';
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o)KINDS.forEach(k=>S[k]=o[k]||{})}catch{}
+try{run=JSON.parse(localStorage.getItem(KEY+'-run'))}catch{}
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{sync='full'}};
+const saveRun=()=>{try{run?localStorage.setItem(KEY+'-run',JSON.stringify(run)):localStorage.removeItem(KEY+'-run')}catch{}};
+const busy={},timers={};
+async function push(k,id){
+  const p=k+'/'+id;if(!base||!ready[k])return;
+  if(busy[p]){busy[p]=2;return}
+  busy[p]=1;
+  try{await coll(k).doc(id).set(clone(S[k][id]));sync='account'}
+  catch(e){sync='failed'}
+  const again=busy[p]===2;busy[p]=0;if(again)push(k,id);showSync();
+}
+function put(k,item){item.u=Math.max(Date.now(),(S[k][item.id]?.u||0)+1);S[k][item.id]=item;saveLocal();clearTimeout(timers[k+item.id]);timers[k+item.id]=setTimeout(()=>push(k,item.id),700)}
+const ready={};
+let DB;const coll=k=>DB.collection(base+'/lists/'+k);
+(async()=>{try{
+  const [db,user]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);
+  const id=await user?.id();if(!db||!id)return;
+  DB=db;base='data/users/'+id;
+  for(const k of KINDS)coll(k).limit(1000).onSnapshot(q=>{
+    let hit=false;const there={};
+    for(const d of q.docs){const v=d.data();there[d.id]=v.u||0;if((v.u||0)>(S[k][d.id]?.u||0)){S[k][d.id]=clone(v);hit=true}}
+    if(!q.metadata.fromCache&&!ready[k]){ready[k]=1;sync='account';for(const i in S[k])if((S[k][i].u||0)>(there[i]??-1))push(k,i)}
+    if(hit){saveLocal();quietDraw()}showSync();
+  },()=>{ready[k]=0;sync='failed';showSync()});
+}catch{sync='failed'}})();
+const syncText=()=>HOSTED&&sync!=='full'?'Saved only in this app on this device. Save a backup now and then, because deleting the app or clearing Safari data erases your log.':({full:'This device would not save your latest changes. Check that private browsing is off and storage is free.',local:'Saved on this device. Account saving is not connected yet.',account:'Saved to your Claude account, so it follows you to other devices.',failed:'Saved on this device. Your account could not be reached.'})[sync];
+const showSync=()=>{const e=$('sy');if(e)e.textContent=syncText()};
+const quietDraw=()=>{if(view!=='edit'&&!live()&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))draw()};
+
+/* ---------- data helpers ---------- */
+const P=()=>({coach:'full',voice:'phone',vol:.8,mix:true,dist:'mi',unit:'lb',bar:null,...S.prefs.main});
+const setP=o=>put('prefs',{...S.prefs.main,id:'main',...o});
+const inc=()=>P().unit==='kg'?2.5:5,barW=()=>P().bar??(P().unit==='kg'?20:45);
+const workouts=()=>{const m={};STARTERS.forEach(w=>m[w.id]=w);Object.assign(m,S.workouts);return Object.values(m).filter(w=>!w.del)};
+const wk=id=>workouts().find(w=>w.id===id);
+const ex=x=>{const l=LIB[x];if(l)return l;const c=S.exercises[x];return{n:c?.name||'Your exercise',intro:c?.cue||'',cues:c?.cue?[c.cue]:[],own:1}};
+const sessions=()=>Object.values(S.sessions).filter(s=>!s.del).sort((a,b)=>b.at-a.at);
+const last=x=>{for(const s of sessions()){const l=s.log.filter(e=>e.x===x&&e.w!=null);if(l.length)return{w:l[l.length-1].w,hit:l.every(e=>e.reps>=e.t),at:s.at,unit:s.unit}}};
+const many=(n,w)=>n+' '+w+(n===1?'':'s');
+const day=t=>new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+function steps(w){const o=[];w.groups.forEach((g,gi)=>g.rounds.forEach((r,ri)=>g.ex.forEach((x,xi)=>{
+  if(!o.length)o.push({k:'ready',d:w.ready||20,g:0});
+  o.push({k:'work',d:r.w,g:gi,r:ri,x,reps:r.reps});
+  const endG=ri===g.rounds.length-1&&xi===g.ex.length-1;
+  if(endG){if(gi<w.groups.length-1)o.push({k:'reset',d:Math.max(5,w.reset),g:gi+1})}
+  else if(r.r>0)o.push({k:'rest',d:r.r,g:gi});
+})));return o}
+const mins=w=>Math.round(steps(w).reduce((a,s)=>a+s.d,0)/60),setsOf=w=>steps(w).filter(s=>s.k==='work').length;
+function plates(x,w){if(!ex(x).bar||w==null||w==='')return'';const b=barW();if(w<b)return'';if(w==b)return'Empty bar';
+  let r=(w-b)/2;const o=[];for(const p of P().unit==='kg'?[25,20,15,10,5,2.5,1.25]:[45,35,25,10,5,2.5]){while(r>=p-1e-9){o.push(p);r-=p}}
+  return r>1e-6?'Does not load evenly on a '+b+' bar':o.join(' + ')+' each side'}
+const amt=w=>w==null?'':w+' '+P().unit;
+
+/* ---------- views ---------- */
+let view='workouts',sel=null,plan={},ed=null,doneId=null;
+const live=()=>!$('run').hidden;
+const col=i=>'c'+i%5;
+function flag(w){return`<div class="flag">${w.groups.map((g,i)=>{const m=Math.max(...g.rounds.map(r=>r.w));return`<div class="${col(i)}"><h2>${esc(g.n)}</h2>${g.ex.map(x=>`<p>${esc(ex(x).n)}</p>`).join('')}<div class="bars" title="${g.rounds.map(r=>r.w+' seconds, '+r.reps+' reps').join('; ')}">${g.rounds.map(r=>g.ex.map(()=>`<i style="height:${r.w/m*100}%"></i>`).join('')).join('')}</div></div>`}).join('')}</div>`}
+const cur=()=>wk(sel)||wk(sessions()[0]?.wid)||workouts()[0];
+const V={
+workouts(){const w=cur();if(!w)return`<div class="wrap"><h1>No workouts yet</h1><p class="muted" style="margin:10px 0 18px">Start with a heavy, medium, light shape and pick your lifts.</p><button class="main" data-a="new">New workout</button></div>`;
+ const l=sessions().find(s=>s.wid===w.id),r=w.groups[0].rounds;
+ return`<div class="wrap"><h1>${esc(w.name)}</h1><p class="muted" style="margin-top:6px">${mins(w)} minutes, ${setsOf(w)} sets. ${r.map(q=>q.reps).join(', ')} reps in ${r.map(q=>q.w).join(', ')} seconds.${l?' Last done '+day(l.at)+'.':''}</p></div>
+ ${flag(w)}<button class="main start" data-a="setup">Set weights and start</button>
+ <div class="wrap"><div class="row" style="margin-top:14px"><button data-a="edit" data-id="${esc(w.id)}">Edit exercises and times</button><button data-a="dup" data-id="${esc(w.id)}">Duplicate</button></div>
+ <div class="sec"><h2>All workouts</h2>${workouts().map(q=>`<div class="wk"><button data-a="pick" data-id="${esc(q.id)}" ${q.id===w.id?'aria-current="true"':''}><span class="mini">${q.groups.map((g,i)=>`<i class="${col(i)}"></i>`).join('')}</span><span><b>${esc(q.name)}</b><br><span class="muted" style="font-weight:400;font-size:15px">${q.idea?'Suggested. ':''}${esc(q.groups.map(g=>g.ex.map(x=>ex(x).n).join(', ')).join(', '))}</span></span></button></div>`).join('')}
+ <button data-a="new" style="margin-top:16px">New workout</button></div></div>`},
+setup(){const w=cur();return`<div class="wrap"><button data-a="tab" data-v="workouts">Back</button><h1 style="margin-top:14px">Today's weights</h1><p class="muted" style="margin-top:6px">Total weight including the bar. You can change it between sets, or leave it blank.</p>
+ ${w.groups.map((g,i)=>`<div class="tag ${col(i)}"><h3>${esc(g.n)}</h3></div>${[...new Set(g.ex)].map(x=>loadRow(x,plan[x])).join('')}`).join('')}
+ <p style="margin:22px 0 12px">Before you start: play your music, turn silent mode off, and ${HOSTED&&'wakeLock' in navigator?'keep this app open. Your screen stays on during the workout. If it cannot, a warning shows under the timer.':`set your phone's Auto-Lock to Never (Settings, Display &amp; Brightness). If the screen locks, the calls stop.`} <a href="https://music.amazon.com" target="_blank" rel="noopener">Open Amazon Music</a></p>
+ <div class="row"><button data-a="test">Test the sound</button></div></div><button class="main start" style="margin-top:20px" data-a="go">Start workout</button>`},
+progress(){const ss=sessions(),by={};[...ss].reverse().forEach(s=>s.log.forEach(e=>{if(e.w!=null&&e.reps>0)(by[e.x]??={n:e.n,u:s.unit,a:{}}).a[s.id]=Math.max(by[e.x].a[s.id]||0,e.w)}));
+ if(!ss.length)return`<div class="wrap"><h1>Your lifts will build up here</h1><p class="muted" style="margin:10px 0 18px;max-width:55ch">Finish a workout and every set is logged with its weight and reps. Then you can compare your first, best and latest weight for each lift.</p><button class="main" data-a="tab" data-v="workouts">Go to workouts</button></div>`;
+ return`<div class="wrap"><h1>${ss.length} workout${ss.length>1?'s':''} logged</h1><table style="margin-top:18px"><thead><tr><th>Top weight</th><th>First</th><th>Latest</th><th>Best</th></tr></thead><tbody>${Object.values(by).map(b=>{const a=Object.values(b.a);return`<tr><td>${esc(b.n)}</td><td>${a[0]}</td><td>${a[a.length-1]}</td><td>${Math.max(...a)} ${esc(b.u)}</td></tr>`}).join('')}</tbody></table>
+ <div class="sec"><div class="row"><h2 class="grow">History</h2><button data-a="copy">Copy as spreadsheet</button></div>${ss.map(s=>`<details><summary><b>${esc(s.name)}</b><br><span class="muted">${day(s.at)}, ${many(s.log.length,'set')}, ${Math.max(1,Math.round(s.secs/60))} min</span></summary>${sessionForm(s)}<button data-a="delses" data-id="${esc(s.id)}" style="margin:12px 0">Delete this workout</button></details>`).join('')}</div></div>`},
+done(){const s=S.sessions[doneId];const v=s.log.reduce((a,e)=>a+(e.w||0)*e.reps,0);return`<div class="wrap"><h1>Workout done</h1><p style="margin:8px 0 18px;font-size:19px">${many(s.log.length,'set')} in ${many(Math.max(1,Math.round(s.secs/60)),'minute')}${v?', '+Math.round(v).toLocaleString()+' '+s.unit+' lifted in total':''}. Fix anything that was off.</p>${sessionForm(s)}<p class="muted" id="sy" style="margin:12px 0">${syncText()}</p><button class="main" data-a="tab" data-v="workouts">Finish</button></div>`},
+sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="${n}" id="${n}-${v}" value="${v}" ${String(p[n])===v?'checked':''}><span>${t}<small>${d}</small></span></label>`;
+ return`<div class="wrap" style="max-width:680px"><h1>Sound and setup</h1>
+ <fieldset><legend>Coaching</legend>${o('coach','full','Full coaching','Calls every change, explains each lift the first time, and gives a form cue during each set.')}${o('coach','short','Calls only','Says what is next and when to go. No form tips.')}${o('coach','none','Beeps only','No voice.')}</fieldset>
+ ${tts?`<fieldset><legend>Voice</legend>${o('voice','phone','Device voice','Instant, and works with a weak signal.')}${o('voice','claude','Claude voice','Sounds more natural. Needs a connection and may start a beat late.')}</fieldset>`:''}
+ <fieldset><legend>Music</legend>${o('mix','true','Play alongside my music','Start Amazon Music first. Silent mode on the phone mutes the beeps.')}${o('mix','false','Take over the sound','Beeps play in silent mode too, but your music will probably pause.')}</fieldset>
+ <fieldset><legend>Beep volume</legend><input type="range" id="vol" aria-label="Beep volume" min="0" max="1" step="0.1" value="${p.vol}"></fieldset>
+ <button data-a="test" class="main" style="margin-top:12px">Test the sound</button>
+ <fieldset><legend>Weights</legend>${o('unit','lb','Pounds','Buttons step by 5.')}${o('unit','kg','Kilograms','Buttons step by 2.5.')}<label class="muted" for="bar">Bar weight</label><input id="bar" inputmode="decimal" value="${barW()}" style="max-width:120px;display:block"></fieldset>
+ <fieldset><legend>Runs</legend>${o('dist','mi','Miles','Pace shows per mile.')}${o('dist','km','Kilometres','Pace shows per kilometre.')}</fieldset>
+ <fieldset><legend>Your log</legend><p id="sy">${syncText()}</p>${HOSTED?`<div class="row" style="margin-top:12px"><button data-a="backup">Save a backup</button><button data-a="restore">Restore a backup</button></div>`:''}</fieldset></div>`},
+edit(){const w=ed;const opts=x=>['Heavy','Medium','Light'].map((g,i)=>`<optgroup label="${g} lifts">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
+ return`<div class="wrap"><div class="row"><button class="main" data-a="edone">Done</button><span class="muted">${mins(w)} minutes. Changes save as you go.</span></div>
+ <label for="wn" style="display:block;margin-top:18px">Workout name</label><input id="wn" value="${esc(w.name)}" data-f="name">
+ <div class="row" style="margin-top:12px"><label class="grow">Get ready, seconds<input id="wr" inputmode="numeric" data-f="ready" value="${w.ready}"></label><label class="grow">Reset between groups, seconds<input id="ws" inputmode="numeric" data-f="reset" value="${w.reset}"></label></div>
+ ${w.groups.map((g,i)=>`<div class="grp"><div class="tag ${col(i)}"><input id="g${i}" aria-label="Group name" data-f="gn" data-g="${i}" value="${esc(g.n)}">${w.groups.length>1?`<button data-a="gdel" data-g="${i}">Remove</button>`:''}</div><div>
+ ${g.ex.map((x,j)=>`<div class="ex"><select id="x${i}-${j}" aria-label="Exercise ${j+1}" data-f="x" data-g="${i}" data-j="${j}">${opts(x)}</select>${j?`<button data-a="xup" data-g="${i}" data-j="${j}" aria-label="Move up">↑</button>`:''}${g.ex.length>1?`<button data-a="xdel" data-g="${i}" data-j="${j}" aria-label="Remove exercise">×</button>`:''}</div>${ex(x).own?`<div class="own"><input id="on${i}-${j}" aria-label="Exercise name" data-f="on" data-x="${esc(x)}" value="${esc(S.exercises[x]?.name)}"><input id="oc${i}-${j}" aria-label="Coaching cue" placeholder="Coaching cue to say, such as keep your core tight" data-f="oc" data-x="${esc(x)}" value="${esc(S.exercises[x]?.cue)}"></div>`:''}`).join('')}
+ <button data-a="xadd" data-g="${i}">Add exercise</button>
+ <div class="rnd muted" style="margin:16px 0 0;font-size:14px"><span>Work, sec</span><span>Rest, sec</span><span>Reps</span></div>
+ ${g.rounds.map((r,j)=>`<div class="rnd">${['w','r','reps'].map(f=>`<input id="r${i}-${j}-${f}" inputmode="numeric" aria-label="Round ${j+1} ${({w:'work seconds',r:'rest seconds',reps:'reps'})[f]}" data-f="${f}" data-g="${i}" data-j="${j}" value="${r[f]}">`).join('')}${g.rounds.length>1?`<button data-a="rdel" data-g="${i}" data-j="${j}" aria-label="Remove round ${j+1}">×</button>`:''}</div>`).join('')}
+ <div class="row"><button data-a="radd" data-g="${i}">Add round</button>${w.groups.length>1?`<button data-a="rall" data-g="${i}">Use these times in every group</button>`:''}</div></div></div>`).join('')}
+ <div class="row" style="margin-top:20px"><button data-a="gadd">Add group</button><button data-a="wdel">Delete workout</button></div></div>`}
+};
+/* ---------- runs ---------- */
+const DR=KEY+'-draft';let draft={},editing=null;try{draft=JSON.parse(localStorage.getItem(DR))||{}}catch{}
+const saveDraft=()=>{try{localStorage.setItem(DR,JSON.stringify(draft))}catch{}};
+const ymd=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dt=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const runs=()=>Object.values(S.runs).filter(r=>!r.del).sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:b.u-a.u);
+const far=r=>r.unit===P().dist?r.dist:P().dist==='mi'?r.dist/1.609344:r.dist*1.609344;
+const dist=n=>(Math.round(n*100)/100).toLocaleString()+' '+P().dist;
+const clockOf=t=>{t=Math.round(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=String(t%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+s:m+':'+s};
+const pace=r=>r.secs?clockOf(r.secs/far(r))+' per '+P().dist:'';
+const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x};
+V.runs=()=>{const rs=runs(),d=draft,weeks=[...Array(6)].map((_,i)=>{const a=monday(new Date());a.setDate(a.getDate()-7*i);const b=new Date(a);b.setDate(b.getDate()+7);const m=rs.filter(r=>dt(r.day)>=a&&dt(r.day)<b);return{a,n:m.length,t:m.reduce((q,r)=>q+far(r),0)}}),mx=Math.max(...weeks.map(w=>w.t),.01);
+ const f=(k,l,ph,mode='numeric')=>`<label>${l}<input id="run-${k}" data-r="${k}" inputmode="${mode}" placeholder="${ph}" value="${esc(d[k])}"></label>`;
+ return`<div class="wrap"><h1>${editing?'Edit run':'Log a run'}</h1><div class="runf">
+ <label class="big">Distance (${P().dist})<input id="run-dist" data-r="dist" inputmode="decimal" placeholder="3.1" value="${esc(d.dist)}"></label>
+ <div class="tm">${f('h','Hours','0')}${f('m','Minutes','28')}${f('s','Seconds','30')}</div>
+ <label>Day<input id="run-day" data-r="day" type="date" value="${esc(d.day||ymd())}"></label>
+ <label>How it felt, route, anything else<input id="run-note" data-r="note" value="${esc(d.note)}"></label></div>
+ <p id="re" role="alert" style="font-weight:600"></p>
+ <div class="row" style="margin-top:12px"><button class="main grow" data-a="runsave">Save run</button>${editing?'<button data-a="runcancel">Cancel</button>':''}</div>
+ ${rs.length?`<div class="sec"><h2>Weekly distance</h2>${weeks.map((w,i)=>`<div class="wkb"><span>${i?w.a.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'This week'}</span><div><i style="width:${w.t/mx*100}%"></i></div><b>${dist(w.t)}</b></div>`).join('')}</div>
+ <div class="sec"><h2>Your runs</h2>${rs.map(r=>`<div class="wk"><div style="flex:1"><b style="font-size:20px">${dist(far(r))}</b>${r.secs?` in ${clockOf(r.secs)}`:''}<br><span class="muted">${dt(r.day).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}${r.secs?', '+pace(r):''}${r.note?'. '+esc(r.note):''}</span></div><button data-a="runedit" data-id="${esc(r.id)}">Edit</button><button data-a="rundel" data-id="${esc(r.id)}" aria-label="Delete run">×</button></div>`).join('')}</div>`:`<p class="muted" style="margin-top:28px">Your runs, pace and weekly distance will show here after the first one.</p>`}</div>`};
+document.addEventListener('input',e=>{const k=e.target.dataset.r;if(k){draft[k]=e.target.value;saveDraft()}});
+function loadRow(x,w){const l=last(x);return`<div class="load"><div><b>${esc(ex(x).n)}</b><small data-pl="${esc(x)}">${plates(x,w)}</small>${l?`<small>Last time ${l.w} ${esc(l.unit)}${l.hit?', every rep done. Ready for more?':''}</small>`:''}</div>${stepper('w:'+x,w,'Weight for '+ex(x).n)}</div>`}
+const stepper=(k,v,l)=>`<div class="step"><button data-a="dec" data-k="${esc(k)}" aria-label="Less">−</button><input id="s-${esc(k)}" data-s="${esc(k)}" inputmode="decimal" aria-label="${esc(l)}" value="${v??''}"><button data-a="inc" data-k="${esc(k)}" aria-label="More">+</button></div>`;
+function sessionForm(s){const by={};s.log.forEach((e,i)=>(by[e.x]??=[]).push([e,i]));return Object.values(by).map(a=>`<b>${esc(a[0][0].n)}</b><div class="sets">${a.map(([e,i])=>`<span><input id="${esc(s.id)}-${i}-w" aria-label="Weight, set ${e.r+1}" inputmode="decimal" data-f="sw" data-id="${esc(s.id)}" data-i="${i}" value="${e.w??''}" placeholder="${esc(s.unit)}"><b>×</b><input id="${esc(s.id)}-${i}-r" aria-label="Reps, set ${e.r+1}" inputmode="numeric" data-f="sr" data-id="${esc(s.id)}" data-i="${i}" value="${e.reps}"></span>`).join('')}</div>`).join('')+`<label>Notes<textarea id="${esc(s.id)}-n" rows="2" data-f="sn" data-id="${esc(s.id)}">${esc(s.note)}</textarea></label>`}
+function draw(top){$('app').innerHTML=V[view]();const t=['runs','progress','sound'].includes(view)?view:'workouts';document.querySelectorAll('#nav button').forEach(b=>b.dataset.v===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(top)scrollTo(0,0)}
+function go(v){view=v;const h=['runs','progress','sound'].includes(v)?'#'+v:'#workouts';if(location.hash!==h)try{history.replaceState(null,'',h)}catch{}draw(true)}
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(V[h]&&!live()&&h!==view)go(h)});
+let undo=null,tt;
+function toast(m,u){undo=u;$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">Undo</button>':''}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)}
+
+/* ---------- sound ---------- */
+let ac,tts=null,sayId=0;const bufs={};
+window.claude?.use('tts').then(t=>{tts=t;if(t&&view==='sound')quietDraw()}).catch(()=>{});
+function wakeAudio(){try{if(navigator.audioSession)navigator.audioSession.type=P().mix?'ambient':'playback'}catch{}
+  try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch{}}
+function beep(f,len,at=0,v=1){if(!ac||!P().vol)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(P().vol*v,t+.01);g.gain.setValueAtTime(P().vol*v,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}catch{}}
+const snd={go(){beep(1175,.6)},rest(){beep(520,.22);beep(390,.35,.26)},tick(){beep(880,.12)},done(){[523,659,784,1047].forEach((f,i)=>beep(f,i>2?.7:.18,i*.2))}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let node;
+function hush(){sayId++;try{speechSynthesis.cancel()}catch{}try{tts?.stop()}catch{}try{node?.stop()}catch{}}
+async function clip(url){try{bufs[url]??=await fetch(url).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b));await new Promise(r=>{node=ac.createBufferSource();node.buffer=bufs[url];node.connect(ac.destination);node.onended=r;node.start()});return true}catch{return false}}
+const phone=t=>new Promise(r=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=1.05;u.onend=u.onerror=r;speechSynthesis.speak(u);setTimeout(r,2500+t.length*90)}catch{r()}});
+// parts: [text, clipKey?]. A new call always replaces the one speaking.
+async function say(...parts){hush();if(P().coach==='none')return;const me=sayId;if(!first)await wait(80);first=false;
+  const q=[];for(const[t,k]of parts){if(!t)continue;if(k&&CLIPS[k])q.push([t,CLIPS[k]]);else if(q.length&&!q[q.length-1][1])q[q.length-1][0]+=' '+t;else q.push([t])}
+  for(const[t,u]of q){if(me!==sayId)return;if(u&&await clip(u))continue;
+    if(P().voice==='claude'&&tts){try{await tts.speak(t,{language:'en',rate:1.05});continue}catch{if(me!==sayId)return}}
+    await phone(t)}}
+let first=true; // iPhones only allow speech that begins inside a tap, so the first line is not delayed
+
+/* ---------- running a workout ---------- */
+let list=[],lock=null,lastTick=0,drawn=-1;
+const unitSay=()=>P().unit==='kg'?'kilos':'pounds';
+const nextWork=i=>{for(let j=i+1;j<list.length;j++)if(list[j].k==='work')return j;return-1},prevWork=i=>{for(let j=i-1;j>=0;j--)if(list[j].k==='work')return j;return-1};
+const firstTime=j=>list.findIndex(s=>s.k==='work'&&s.x===list[j].x)===j;
+const target=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+(w!=null?' at '+amt(w):'')};
+const targetSay=j=>{const s=list[j],w=run.weights[s.x];return s.reps+' reps'+(w!=null?' at '+w+' '+unitSay():'')+'.'};
+const intro=j=>P().coach==='full'&&firstTime(j)?[ex(list[j].x).intro,list[j].x+'-intro']:[''];
+const cueOf=s=>{const c=ex(s.x).cues;return c.length?c[s.r%c.length]:''};
+async function stayAwake(){if(!run||run.paused)return;try{lock=await navigator.wakeLock.request('screen');$('rw').textContent=''}catch{if(document.visibilityState==='visible')$('rw').textContent='Your screen may lock and stop the sound. Set Auto-Lock to Never.'}}
+function openRun(){list=steps(run.w);$('run').hidden=false;$('nav').hidden=$('top').hidden=true;drawn=-1;$('st').innerHTML=list.map(s=>`<i class="${s.k==='work'?'':'r'}" style="flex:${s.d}"></i>`).join('');paint()}
+function begin(){const w=clone(cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();list=steps(w);lastTick=Date.now();run.endAt=Date.now()+list[0].d*1000;openRun();announce();stayAwake();saveRun()}
+function announce(){const s=list[run.i],n=nextWork(run.i),e=n>=0&&ex(list[n].x);
+  if(s.k==='work'){snd.go();say(['Go. '+s.reps+' reps.'])}
+  else if(s.k==='rest'){snd.rest();say(['Rest. Next, '+e.n+'. '+targetSay(n)],intro(n))}
+  else if(s.k==='reset'){snd.rest();const g=run.w.groups[s.g];say([run.w.groups[s.g-1].n+' group done. Catch your breath and reset your weights. '+g.n+' is next: '+g.ex.map(x=>ex(x).n).join(' and ')+'.'],s.d<50?intro(n):[''])}
+  else say(['Get ready. First up, '+e.n+'. '+targetSay(n)],intro(n))}
+function events(s,was,now){const x=t=>was>t&&now<=t,n=nextWork(run.i);
+  if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-8))say([cueOf(s),s.x+'-cue'+s.r%Math.max(1,ex(s.x).cues.length)]);
+  if(s.k==='reset'&&s.d>=50&&x(35))say(['Thirty seconds. First up, '+ex(list[n].x).n+'. '+targetSay(n)],intro(n));
+  if(x(10)&&s.d>=20&&s.k!=='ready')say([s.k==='work'?'Ten seconds.':'Ten seconds. Get set for '+ex(list[n].x).n+'.']);
+  if(x(3)||x(2)||x(1))snd.tick()}
+function logSet(i){const s=list[i];if(s.k==='work')run.log[i]??={w:run.weights[s.x]??null,reps:s.reps}}
+function step(d,quiet){const s=list[run.i];if(d>0)logSet(run.i);
+  let i=run.i+d;if(i<0)i=0;if(i>=list.length){finish();return false}
+  run.i=i;if(list[i].k==='work')delete run.log[i];
+  const base0=quiet?run.endAt:Date.now();run.endAt=base0+list[i].d*1000;run.remain=list[i].d*1000;
+  if(!quiet){lastTick=Date.now();paint();if(!run.paused)announce();else hush()}saveRun();return true}
+function tick(){if(!run||run.paused||!live())return;const now=Date.now(),was=(run.endAt-lastTick)/1000,gap=now-lastTick;
+  if(gap>300000){run.remain=Math.max(1000,run.endAt-lastTick);run.paused=true;lastTick=now;hush();saveRun();paint();toast('Paused, because you were away for over five minutes');return}
+  run.ms+=gap;lastTick=now;let moved=false;
+  while(now>=run.endAt){if(!step(1,true))return;moved=true}
+  if(moved){paint();announce()}else{events(list[run.i],was,(run.endAt-now)/1000);clock()}
+  if(run)run.remain=run.endAt-now;if(now%2000<250)saveRun()}
+setInterval(tick,200);
+function clock(){const s=list[run.i],ms=run.paused?run.remain:run.endAt-Date.now(),t=Math.max(0,Math.ceil(ms/1000)),q=t>=100?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):t;
+  if($('dn').textContent!==String(q)){$('dn').textContent=q;$('dn').setAttribute('font-size',String(q).length>3?68:94)}
+  document.querySelector('#disc .pr').setAttribute('stroke-dasharray',Math.max(0,Math.min(100,ms/s.d/10))+' 100')}
+function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w.groups[s.g],R=$('run');
+  R.dataset.p=s.k;R.className=col(s.g);R.dataset.c=s.g%5;
+  $('pz').textContent=run.paused?'Resume':'Pause';
+  const up=s.k==='work'?s:list[n];
+  $('rg').textContent=`${g.n}, round ${up.r+1} of ${g.rounds.length}`;
+  $('rh').textContent=s.k==='work'?ex(s.x).n:({ready:'Get ready',rest:'Rest',reset:'Reset weights'})[s.k];
+  $('rs').textContent=s.k==='work'?target(run.i):s.k==='reset'?`Then ${ex(list[n].x).n}, ${list[n].reps} reps`:`Next: ${ex(list[n].x).n}, ${target(n)}`;
+  $('dt').textContent=s.k==='work'?'Work':({ready:'Starts in',rest:'Rest',reset:'Reset'})[s.k];$('db').textContent=(s.k==='work'?s.reps:up.reps)+' reps';
+  $('rc').textContent=s.k==='work'?cueOf(s):firstTime(n)?ex(list[n].x).intro:cueOf(list[n]);
+  if(drawn!==run.i||s.k==='work'){drawn=run.i;const l=p>=0&&run.log[p];
+    $('rl').innerHTML=(s.k==='rest'||s.k==='reset')&&l?`<b>Log ${esc(ex(list[p].x).n)}, round ${list[p].r+1}</b><div class="logs"><label>Weight (${P().unit})${stepper('lw:'+p,l.w,'Weight lifted')}</label><label>Reps done${stepper('lr:'+p,l.reps,'Reps done')}</label></div>`+(s.k==='reset'?`<h3 style="margin-top:18px">Load for ${esc(g.n)}</h3>${[...new Set(g.ex)].map(x=>loadRow(x,run.weights[x])).join('')}`:''):s.k==='work'&&n>=0?`<p style="text-align:center;font-weight:600">Then ${list[run.i+1]?.k==='reset'?'reset your weights':esc(ex(list[n].x).n)}</p>`:''}
+  [...$('st').children].forEach((e,i)=>e.classList.toggle('on',i<=run.i));clock()}
+function finish(){hush();const log=Object.keys(run.log).map(Number).sort((a,b)=>a-b).map(i=>{const s=list[i],l=run.log[i];return{x:s.x,n:ex(s.x).n,g:run.w.groups[s.g].n,r:s.r,w:l.w,reps:l.reps,t:s.reps}});
+  const all=Object.keys(run.log).length===list.filter(s=>s.k==='work').length;
+  if(log.length){const s={id:uid(),at:Date.now(),wid:run.w.id,name:run.w.name,secs:Math.round(run.ms/1000),unit:P().unit,log,note:''};put('sessions',s);doneId=s.id;sel=s.wid}
+  if(all){snd.done();say(['Workout complete. '+log.length+' sets done. Great work.'])}
+  closeRun(log.length?'done':'workouts')}
+function closeRun(v){run=null;saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
+function pause(){if(run.paused){wakeAudio();run.paused=false;lastTick=Date.now();run.endAt=Date.now()+run.remain;stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();try{lock?.release()}catch{}}saveRun();paint()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&live()){wakeAudio();stayAwake();tick()}});
+
+/* ---------- input ---------- */
+function setStep(k,v){const[t,id]=[k.slice(0,k.indexOf(':')),k.slice(k.indexOf(':')+1)];
+  if(t==='w'){(live()?run.weights:plan)[id]=v;if(v==null)delete(live()?run.weights:plan)[id];document.querySelectorAll('[data-pl]').forEach(e=>{if(e.dataset.pl===id)e.textContent=plates(id,v)})}
+  if(t==='lw'){run.log[id].w=v;const x=list[id].x;if(v==null)delete run.weights[x];else run.weights[x]=v}
+  if(t==='lr')run.log[id].reps=v??0;
+  if(live()){saveRun();paint()}}
+const saveEd=()=>{delete ed.idea;put('workouts',clone(ed))};
+const A={
+tab:d=>go(d.v),pick(d){sel=d.id;go('workouts')},setup(){const w=cur();sel=w.id;plan={};w.groups.forEach(g=>g.ex.forEach(x=>{const l=last(x);if(l)plan[x]=l.w}));go('setup')},
+go:begin,test(){wakeAudio();snd.go();say(['Core tight, chest up. This is your coach. You should still hear your music.'])},
+edit(d){ed=clone(wk(d.id));go('edit')},dup(d){ed=clone(wk(d.id));ed.id=uid();ed.name+=' copy';saveEd();sel=ed.id;go('edit')},
+new(){ed=clone(STARTERS[0]);ed.id=uid();ed.name='New workout';saveEd();sel=ed.id;go('edit')},edone(){sel=ed.id;go('workouts')},
+wdel(){const w=clone(ed);put('workouts',{...clone(ed),del:true});sel=null;go('workouts');toast('Workout deleted',()=>{put('workouts',w);sel=w.id;go('workouts')})},
+gadd(){const g=clone(ed.groups[ed.groups.length-1]);g.n='Group '+(ed.groups.length+1);ed.groups.push(g);reEd()},gdel(d){const b=clone(ed);ed.groups.splice(d.g,1);reEd();toast('Group removed',()=>{ed=b;reEd()})},
+xadd(d){ed.groups[d.g].ex.push('curl');reEd()},xdel(d){ed.groups[d.g].ex.splice(d.j,1);reEd()},xup(d){const e=ed.groups[d.g].ex,j=+d.j;[e[j-1],e[j]]=[e[j],e[j-1]];reEd()},
+radd(d){const r=ed.groups[d.g].rounds;r.push({...r[r.length-1]});reEd()},rdel(d){ed.groups[d.g].rounds.splice(d.j,1);reEd()},rall(d){ed.groups.forEach(g=>g.rounds=clone(ed.groups[d.g].rounds));reEd();toast('Every group now uses these times')},
+inc:(d,b)=>bump(d.k,1),dec:d=>bump(d.k,-1),
+pause,next(){step(1)},back(){step(-1)},
+end(){if(!run.paused)pause();const n=Object.keys(run.log).length;$('dm').textContent=n?many(n,'set')+' logged so far.':'Nothing logged yet.';$('dlg').querySelector('[data-a=endsave]').hidden=!n;$('dlg').showModal()},
+endsave(){$('dlg').close();finish()},endkeep(){$('dlg').close();pause()},enddrop(){$('dlg').close();closeRun('workouts')},
+runsave(){const n=num(draft.dist,0,1000);if(!n){$('re').textContent='Add the distance first.';$('run-dist').focus();return}
+  const secs=Math.round((num(draft.h,0,99)||0)*3600+(num(draft.m,0,999)||0)*60+(num(draft.s,0,59)||0)),was=editing;
+  put('runs',{id:editing||uid(),day:draft.day||ymd(),dist:n,unit:P().dist,secs,note:(draft.note||'').trim()});draft={};editing=null;saveDraft();go('runs');toast(was?'Run updated':'Run saved')},
+runedit(d){const r=S.runs[d.id];editing=r.id;draft={dist:String(Math.round(far(r)*100)/100),h:r.secs>=3600?Math.floor(r.secs/3600):'',m:r.secs?Math.floor(r.secs%3600/60):'',s:r.secs?r.secs%60:'',day:r.day,note:r.note};go('runs')},
+runcancel(){draft={};editing=null;saveDraft();go('runs')},
+rundel(d){const r=clone(S.runs[d.id]);put('runs',{...r,del:true});if(editing===d.id){editing=null;draft={}}draw();toast('Run deleted',()=>{put('runs',r);draw()})},
+undo(){$('toast').hidden=true;undo?.()},
+delses(d){const s=clone(S.sessions[d.id]);put('sessions',{...s,del:true});draw();toast('Workout deleted from history',()=>{put('sessions',s);draw()})},
+async backup(){const name='workout-backup-'+ymd()+'.json',f=new File([JSON.stringify({app:KEY,saved:Date.now(),data:S})],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});toast('Backup ready');return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)},
+restore(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{
+  const o=JSON.parse(await i.files[0].text());if(o.app!==KEY||!o.data)throw 0;let n=0;
+  for(const k of KINDS)for(const[id,v]of Object.entries(o.data[k]||{}))if(v&&typeof v==='object'&&(v.u||0)>(S[k][id]?.u||0)){S[k][id]=v;n++}
+  saveLocal();draw();toast(n?'Backup restored':'Everything in that backup is already here')}catch{toast('That file is not a workout backup')}};i.click()},
+copy(){const q=v=>/[\t\n"]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;const t=['Date\tWorkout\tGroup\tExercise\tRound\tWeight\tUnit\tReps\tTarget\tNotes',...sessions().flatMap(s=>s.log.map(e=>[new Date(s.at).toLocaleDateString(),s.name,e.g,e.n,e.r+1,e.w??'',s.unit,e.reps,e.t,s.note||''].map(q).join('\t')))].join('\n');navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste it into a spreadsheet.'),()=>toast('Copying was blocked in this view'))}
+};
+const reEd=()=>{saveEd();const y=scrollY;draw();scrollTo(0,y)};
+function bump(k,d){const i=document.querySelector(`[data-s="${CSS.escape(k)}"]`),rep=k.startsWith('lr:'),x=k.startsWith('w:')?k.slice(2):!rep&&list[k.slice(3)].x;
+  let v=num(i.value,0,2000);v=v==null?(rep?0:ex(x).bar?barW():inc()):Math.max(0,v+d*(rep?1:inc()));i.value=v;setStep(k,v)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a]?.(b.dataset,b)});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+  if(d.s){const v=num(t.value,0,2000);t.value=v??'';setStep(d.s,v);return}
+  if(t.type==='radio'){setP({[t.name]:t.name==='mix'?t.value==='true':t.value,...(t.name==='unit'?{bar:null}:{})});if(t.name==='unit')$('bar').value=barW();if(t.name==='mix')wakeAudio();return}
+  if(t.id==='vol'){setP({vol:+t.value});wakeAudio();snd.tick();return}
+  if(t.id==='bar'){setP({bar:num(t.value,0,100)});t.value=barW();return}
+  if(!d.f)return;
+  if(d.f[0]==='s'){const s=clone(S.sessions[d.id]);if(d.f==='sn')s.note=t.value;else if(d.f==='sw')t.value=s.log[d.i].w=num(t.value,0,2000);else t.value=s.log[d.i].reps=Math.round(num(t.value,0,200)??0);put('sessions',s);return}
+  if(d.f==='on'||d.f==='oc'){put('exercises',{...S.exercises[d.x],[d.f==='on'?'name':'cue']:t.value.trim()||(d.f==='on'?'My exercise':'')});reEd();return}
+  if(d.f==='name')ed.name=t.value.trim()||'Workout';else if(d.f==='gn')ed.groups[d.g].n=t.value.trim()||'Group';
+  else if(d.f==='ready')ed.ready=Math.round(num(t.value,5,300)??20);else if(d.f==='reset')ed.reset=Math.round(num(t.value,5,900)??120);
+  else if(d.f==='x'){let v=t.value;if(v==='+'){v='x'+uid();put('exercises',{id:v,name:'My exercise',cue:''})}ed.groups[d.g].ex[d.j]=v}
+  else{const r=ed.groups[d.g].rounds[d.j];r[d.f]=Math.round(num(t.value,d.f==='r'?0:d.f==='w'?5:1,900)??r[d.f])}
+  reEd()});
+addEventListener('keydown',e=>{if(!live()||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)||$('dlg').open)return;if(e.key===' '){e.preventDefault();pause()}if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+$('dlg').addEventListener('cancel',e=>{e.preventDefault();A.endkeep()});
+
+const h=location.hash.slice(1);if(['runs','progress','sound'].includes(h))view=h;
+draw();
+if(run){if(!run.paused){run.paused=true;run.remain=Math.max(1000,run.remain)}openRun();toast('Picked up where you left off. Press Resume.')}
+}

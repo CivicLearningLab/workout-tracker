@@ -1,0 +1,35 @@
+// Exercise library. intro = how to set up, said before the first set. cues = one per round, said mid-set.
+// bar:1 shows the plates to load on each side.
+const LIB={
+deadlift:{n:'Deadlift',s:0,bar:1,intro:'Bar over the middle of your feet, shins close. Hips back, chest up, flat back. Take a big breath, brace your core, and push the floor away.',cues:['Core tight. Keep the bar close to your legs.','Flat back. Hips and shoulders rise together.','Stand tall at the top. Squeeze your glutes, no leaning back.']},
+squat:{n:'Back squat',s:0,bar:1,intro:'Bar across your upper back, feet about shoulder width, toes slightly out. Breathe in, brace, then sit down between your hips.',cues:['Chest up, core tight. Knees track over your toes.','Whole foot on the floor. Drive up through the middle of your foot.','Brace before every rep. Stay in control on the way down.']},
+frontsquat:{n:'Front squat',s:0,bar:1,intro:'Bar rests on the front of your shoulders, elbows high. Brace and sit straight down.',cues:['Elbows up. Keep your chest tall.','Core tight. Knees follow your toes.','Drive up, elbows first.']},
+rdl:{n:'Romanian deadlift',s:0,bar:1,intro:'Start standing with the bar at your thighs, knees soft. Push your hips straight back until you feel your hamstrings stretch.',cues:['Hips back, not down. Flat back.','Bar stays close to your legs.','Squeeze your glutes to stand. Core stays tight.']},
+sumo:{n:'Sumo deadlift',s:0,bar:1,intro:'Wide stance, toes out, hands inside your knees. Chest up, brace, and push your feet into the floor.',cues:['Push your knees out over your toes.','Chest up. Bar stays close.','Core tight. Finish tall.']},
+hipthrust:{n:'Hip thrust',s:0,bar:1,intro:'Upper back on the bench, padded bar across your hips, feet flat. Tuck your chin, brace, and drive your hips up.',cues:['Ribs down. Squeeze your glutes at the top.','Shins straight up and down at the top.','Core tight. Lower with control.']},
+lunge:{n:'Reverse lunge',s:0,bar:1,intro:'Stand tall with the weight set. Step straight back, lower under control, and push through your front foot. Alternate legs.',cues:['Chest tall, core tight.','Front foot flat. Push the floor away.','Steady on every step. Balance before speed.']},
+press:{n:'Shoulder press',s:1,bar:1,intro:'Bar at your collarbone, hands just outside your shoulders. Squeeze your glutes, brace your core, and press straight overhead.',cues:['Ribs down, core tight. Do not lean back.','Move your head back, then through as the bar passes.','Lock out over the middle of your foot.']},
+row:{n:'Bent over row',s:1,bar:1,intro:'Hinge at your hips with a flat back and soft knees. Let the bar hang, brace, and pull it to your lower ribs.',cues:['Flat back, core tight. Hold your hinge.','Lead with your elbows. Squeeze your shoulder blades.','No jerking. Lower it with control.']},
+bench:{n:'Bench press',s:1,bar:1,intro:'Feet flat, shoulder blades pulled together, eyes under the bar. Lower to mid chest and press up. Use safeties or a spotter.',cues:['Shoulder blades tight, feet planted.','Elbows tucked a little, not flared wide.','Control it down. Press it up strong.']},
+floorpress:{n:'Floor press',s:1,bar:1,intro:'Lie on the floor, knees bent, shoulder blades together. Lower until your upper arms lightly touch the floor, then press.',cues:['Pause softly at the floor.','Wrists stacked over your elbows.','Core tight. Press straight up.']},
+pushpress:{n:'Push press',s:1,bar:1,intro:'Bar on your shoulders. Take a short dip with your knees, then drive up hard and finish with your arms.',cues:['Short dip, straight down. Chest up.','Legs start it, arms finish it.','Core tight at lockout.']},
+pendlay:{n:'Pendlay row',s:1,bar:1,intro:'Back flat and near parallel to the floor. Pull the bar from the floor to your lower chest, and reset every rep.',cues:['Flat back. Brace before each pull.','Fast up, reset on the floor.','Torso stays still. Elbows drive back.']},
+goblet:{n:'Goblet squat',s:1,intro:'Hold one weight at your chest, elbows under it. Feet shoulder width. Sit down between your knees.',cues:['Chest tall, core tight.','Push your knees out over your toes.','Weight stays close to your chest.']},
+swing:{n:'Kettlebell swing',s:1,intro:'Hinge and hike the bell back between your legs, then snap your hips forward. Your arms just guide it.',cues:['It is a hinge, not a squat.','Snap your hips. Squeeze at the top.','Flat back, core tight.']},
+curl:{n:'Bicep curl',s:2,bar:1,intro:'Stand tall, palms forward, elbows by your sides. Curl up without swinging, then lower slowly.',cues:['Elbows pinned to your sides.','Core tight. No swinging.','Slow on the way down.']},
+upright:{n:'Upright row',s:2,bar:1,intro:'Hands about shoulder width. Pull the bar up close to your body, and stop when your elbows reach shoulder height.',cues:['Elbows lead, and stop at shoulder height.','Keep the bar close. Shoulders away from your ears.','Core tight. Ease off if your shoulders pinch.']},
+hammer:{n:'Hammer curl',s:2,intro:'Weights at your sides, palms facing in. Curl up with your elbows still.',cues:['Palms stay facing in.','Core tight. No swinging.','Slow and controlled down.']},
+lateral:{n:'Lateral raise',s:2,intro:'Light weights at your sides, slight bend in your elbows. Raise out to shoulder height.',cues:['Lead with your elbows. Stop at shoulder height.','Shoulders down, away from your ears.','Light and controlled. No swinging.']},
+triceps:{n:'Overhead triceps extension',s:2,intro:'Weight overhead, elbows pointing forward. Bend only at the elbows, then straighten.',cues:['Elbows stay close to your head.','Ribs down, core tight.','Full stretch, then squeeze.']},
+skull:{n:'Lying triceps extension',s:2,bar:1,intro:'Lie down with the bar over your shoulders. Bend your elbows to bring it toward your forehead, then press back up.',cues:['Upper arms stay still.','Elbows in, not flared.','Slow down, strong up.']},
+shrug:{n:'Shrug',s:2,bar:1,intro:'Stand tall with the weight at your thighs. Lift your shoulders straight up, hold for a beat, and lower.',cues:['Straight up and down. No rolling.','Pause at the top.','Core tight, chin neutral.']},
+calf:{n:'Calf raise',s:2,bar:1,intro:'Weight on the balls of your feet. Rise as high as you can, pause, and lower slowly.',cues:['Pause at the top.','Full range, all the way down.','Stand tall, core tight.']}
+};
+const R=()=>[{w:50,r:50,reps:12},{w:40,r:40,reps:10},{w:30,r:30,reps:8}];
+const G=(...a)=>['Heavy','Medium','Light'].map((n,i)=>({n,ex:a[i],rounds:R()}));
+const STARTERS=[
+{id:'hml-1',name:'Deadlift and squat day',ready:20,reset:120,groups:G(['deadlift','squat'],['press','row'],['curl','upright'])},
+{id:'hml-2',name:'Front squat and hinge day',idea:1,ready:20,reset:120,groups:G(['frontsquat','rdl'],['bench','pendlay'],['hammer','lateral'])},
+{id:'hml-3',name:'Sumo and lunge day',idea:1,ready:20,reset:120,groups:G(['sumo','lunge'],['pushpress','row'],['curl','triceps'])}];
+// Recorded coach clips, e.g. 'deadlift-intro':'clips/deadlift-intro.mp3' or 'deadlift-cue0'. Lines with no clip use the spoken voice.
+const CLIPS={};

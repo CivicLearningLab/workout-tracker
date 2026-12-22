@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Heavy medium light</title>
+<meta name="claude:search" content="A guided barbell workout timer and weight log. It counts down work and rest for heavy, medium and light groups, calls out the next lift with beeps and spoken form cues, and records weight and reps for every set. Runs can be logged afterwards with distance, time and pace. Workouts, times and exercises can be edited. Bold competition-plate colours in red, blue and yellow. Also called an interval timer, gym log or lifting and running tracker.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Workout">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-512.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Saira:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#121212,#fff);--soft:light-dark(#ededeb,#262626);--mid:light-dark(#595957,#b9b9b6);--line:light-dark(#c9c9c6,#444);
+--head:"Saira Condensed","Arial Narrow",Impact,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.c0{--g:#d01f2b;--on:#fff}.c1{--g:#1450c4;--on:#fff}.c2{--g:#ffc91a;--on:#121212}.c3{--g:#17733a;--on:#fff}.c4{--g:#d9d9d6;--on:#121212}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--head);font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,8vw,52px)}h2{font-size:30px}h3{font-size:23px}
+p{margin:0}
+button,input,select,textarea,.btn{font:inherit;font-size:16px;color:inherit;border-radius:8px;min-height:44px}
+button,.btn{border:0;background:var(--soft);padding:8px 16px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+input,select,textarea{border:1.5px solid var(--line);background:var(--bg);padding:8px 10px;width:100%}
+input[type=range]{padding:0;border:0;accent-color:var(--ink);background:none}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.main{background:var(--ink);color:var(--bg)}
+.muted{color:var(--mid)}
+.wrap{max-width:1000px;margin:auto;padding:0 max(16px,3vw)}
+claude-header{display:block;padding:10px max(16px,3vw)}
+#app{padding-bottom:100px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{flex:1;padding:8px 4px;max-width:220px;background:none;border-radius:0;min-height:58px;color:var(--mid)}
+nav button[aria-current=page]{color:var(--ink);box-shadow:inset 0 4px var(--ink)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1}
+/* workout as three plates of colour */
+.flag{display:flex;align-items:flex-end;height:clamp(290px,46vh,400px);margin-top:18px}
+.flag>div{flex:1 1 0;background:var(--g);color:var(--on);display:flex;flex-direction:column;padding:16px clamp(10px,2.5vw,24px) 0;overflow:hidden}
+.flag>div:nth-child(1){height:100%}.flag>div:nth-child(2){height:86%}.flag>div:nth-child(n+3){height:72%}
+.flag h2{font-size:clamp(25px,6.5vw,46px)}.flag p{line-height:1.25;margin-top:8px;font-size:clamp(15px,3.6vw,19px);font-weight:600}
+.bars{display:flex;gap:3px;align-items:flex-end;margin-top:auto;height:70px}
+.bars i{flex:1;background:var(--on)}
+.start{width:100%;min-height:72px;font:800 32px var(--head);border-radius:0}
+.wk{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1.5px solid var(--line)}
+.wk>button:first-child{flex:1;justify-content:flex-start;text-align:start;background:none;padding:4px 0;gap:14px}
+.mini{flex:none;display:flex;align-items:flex-end;height:40px;width:42px}.mini i{flex:1;background:var(--g);height:60%}.mini i:nth-child(1){height:100%}.mini i:nth-child(2){height:80%}
+.sec{margin-top:36px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:48px;min-height:48px;padding:0;font-size:24px;flex:none}
+.step input{width:78px;text-align:center;font-weight:600;font-size:20px;min-height:48px;padding:4px}
+.load{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1.5px solid var(--line)}
+.load small{display:block;font-size:14px;color:var(--mid);line-height:1.35}
+.tag{background:var(--g);color:var(--on);padding:10px 16px;margin-top:22px}
+.runf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin-top:16px;align-items:end}.runf .big input{font:800 34px var(--head)}.runf input{min-height:60px;font-size:20px}.runf #run-note,.runf #run-day{font-size:16px}
+.tm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(max-width:560px){.runf{grid-template-columns:minmax(0,1fr)}}
+.wkb{display:grid;grid-template-columns:84px minmax(0,1fr) 84px;gap:10px;align-items:center;margin-top:8px}.wkb i{display:block;height:26px;background:#1450c4;min-width:2px}.wkb b{text-align:end}
+/* run */
+#run{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;background:var(--bg);z-index:5}
+#run[data-p=work]{background:var(--g);color:var(--on);--mid:var(--on);--soft:color-mix(in srgb,var(--on) 18%,var(--g))}
+#run>*{flex:none;width:100%;max-width:640px;margin-inline:auto;padding-inline:16px}
+.rt{display:flex;justify-content:space-between;align-items:center;padding-top:10px;font-weight:600}
+#rh{font-size:clamp(42px,12vw,68px);text-align:center;margin-top:2px}
+#rs{text-align:center;font-size:19px;font-weight:600;line-height:1.3;margin-top:4px}
+#disc{display:block;width:min(74vw,42vh,380px)!important;padding:0!important;margin-block:12px}
+#run[data-p=rest] #disc,#run[data-p=reset] #disc{width:min(54vw,29vh,280px)!important}
+#disc .pl{fill:#121212}#disc .tr{fill:none;stroke:#fff3;stroke-width:9}#disc .pr{fill:none;stroke:#fff;stroke-width:9}
+#disc .gr{fill:none;stroke:#ffffff24;stroke-width:1.5}
+#disc text{fill:#fff;text-anchor:middle;font-family:var(--head);font-weight:800}
+#run:not([data-p=work]) #disc .pl{fill:var(--g)}
+#run:not([data-p=work]) #disc text{fill:var(--on)}#run:not([data-p=work]) #disc .pr{stroke:var(--on)}#run:not([data-p=work]) #disc .tr,#run:not([data-p=work]) #disc .gr{stroke:color-mix(in srgb,var(--on) 25%,transparent)}
+#rc{text-align:center;font-size:18px;line-height:1.35;min-height:2.7em}
+#rl .logs{display:flex;gap:10px 18px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+#rl label{font-size:14px;display:block;text-align:center}
+#rl b{display:block;text-align:center}
+.ctl{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;margin-top:auto!important;padding-block:12px 10px;position:sticky;bottom:0;background:inherit}
+.ctl button{min-height:64px;font:800 22px var(--head)}
+.ctl .main{font-size:28px}
+#run[data-p=work] .main{background:var(--on);color:var(--g)}
+#run[data-c="2"][data-p=work] .main{color:#fff}
+.strip{display:flex;gap:2px;height:18px;align-items:flex-end;padding-bottom:4px}
+.strip i{background:currentColor;opacity:.3;height:100%}.strip i.r{height:30%}.strip i.on{opacity:1}
+.warn{font-size:14px;text-align:center}
+/* editor, history */
+.grp{border:1.5px solid var(--line);margin-top:20px}.grp>.tag{margin:0;display:flex;gap:10px;align-items:center}
+.tag input{background:#fff;color:#121212;border-color:#fff;font-weight:600}.tag button{background:color-mix(in srgb,var(--on) 18%,var(--g))}
+.grp>div:not(.tag){padding:14px 16px}
+.ex{display:flex;gap:8px;margin-bottom:8px}.ex button,.rnd button{flex:none;width:44px;padding:0}
+.own{display:grid;gap:8px;margin:0 0 14px}
+.rnd{display:grid;grid-template-columns:1fr 1fr 1fr 44px;gap:8px;margin-bottom:8px;align-items:center}
+.sets{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.sets span{display:flex;align-items:center;gap:3px}.sets input{width:54px;padding:4px;text-align:center}.sets input+input,.sets b+input{width:42px}
+details{border-bottom:1.5px solid var(--line)}summary{padding:14px 0;cursor:pointer;min-height:44px}
+table{width:100%;border-collapse:collapse}th,td{text-align:end;padding:10px 4px;border-bottom:1.5px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:start}th{font-size:14px;color:var(--mid)}td:last-child{font-weight:600}
+fieldset{border:0;padding:0;margin:24px 0 0}legend{font:800 23px var(--head);padding:0;margin-bottom:6px}
+.opt{display:flex;gap:12px;padding:10px 0;align-items:flex-start;cursor:pointer}.opt input{width:22px;min-height:22px;flex:none;accent-color:var(--ink);margin:2px 0 0}
+.opt small{display:block;color:var(--mid);font-size:14px;line-height:1.4}
+#toast{position:fixed;inset:auto 16px 76px;margin:auto;max-width:420px;background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;z-index:9}
+#toast[hidden],#run[hidden],nav[hidden],claude-header[hidden]{display:none}
+#run:not([hidden])~#toast{inset:64px 16px auto}
+#run[data-p=reset] #rc{display:none}#run[data-p=reset] #disc{width:min(44vw,23vh,240px)!important}
+#rl .step{gap:2px}#rl .logs{margin-bottom:4px;flex-wrap:nowrap;gap:12px}#rl .logs .step button{width:44px}#rl .logs input{width:60px}#rl>b{margin-top:12px}
+#toast button{background:var(--bg);color:var(--ink)}
+dialog{border:0;border-radius:12px;padding:24px;max-width:360px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog button{width:100%;margin-top:10px}
+body,#run{padding-top:env(safe-area-inset-top)}.ctl{padding-bottom:max(10px,env(safe-area-inset-bottom))!important}
+</style></head><body>
+<claude-header id="top"><b>Workout timer</b></claude-header>
+<main id="app"></main>
+<nav id="nav" aria-label="Main"><button data-a="tab" data-v="workouts">Workouts</button><button data-a="tab" data-v="runs">Runs</button><button data-a="tab" data-v="progress">Progress</button><button data-a="tab" data-v="sound">Setup</button></nav>
+<section id="run" hidden aria-label="Workout in progress">
+  <div class="rt"><span id="rg"></span><button data-a="end">End</button></div>
+  <h1 id="rh"></h1><p id="rs"></p>
+  <svg id="disc" viewBox="0 0 200 200" role="timer" aria-label="Time left"><circle class="pl" cx="100" cy="100" r="99"/><circle class="gr" cx="100" cy="100" r="78"/><circle class="tr" cx="100" cy="100" r="89"/><circle class="pr" cx="100" cy="100" r="89" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 100 100)"/><text id="dt" x="100" y="58" font-size="19"></text><text id="dn" x="100" y="128" font-size="84"></text><text id="db" x="100" y="156" font-size="21"></text></svg>
+  <p id="rc" aria-live="polite"></p><div id="rl"></div><p id="rw" class="warn"></p>
+  <div class="ctl"><button data-a="back">Back</button><button class="main" data-a="pause" id="pz">Pause</button><button data-a="next">Skip</button></div>
+  <div class="strip" id="st" aria-hidden="true"></div>
+</section>
+<div id="toast" hidden role="status"></div>
+<dialog id="dlg"><h2>End this workout?</h2><p class="muted" id="dm"></p><button class="main" data-a="endsave">Save what I did</button><button data-a="endkeep">Keep going</button><button data-a="enddrop">Discard it</button></dialog>
+<script>window.HOSTED=1;navigator.serviceWorker?.register("sw.js").catch(()=>{});navigator.storage?.persist?.().catch(()=>{})</script>
+<script src="data.js"></script><script src="app.js"></script>
+</body></html>
