@@ -308,19 +308,21 @@ const holdPlan=s=>{const e=ex(s.x),h=e.hold;if(s.k!=='work'||!h)return[];
   const sides=e.side===1?2:1,len=s.d/sides,n=s.reps*(e.side===2?2:1),spare=(len-3)/n-h;if(spare<1)return[];
   return[...Array(sides*n)].map((_,i)=>{const r=i%n,on=Math.floor(i/n)*len+3+r*(h+spare)+spare*.6;return{on,off:on+h,r,n,h}})};
 // Every hold gets sounds. Long holds are also called by voice each time, short ones only for the first rep on each side.
-function holdCalls(s,x){for(const{on,off,r,n,h}of holdPlan(s)){const talk=h>=10||!r,left=n-r-1;
+const AROUND=['Front','Back','Left side','Right side'];
+function holdCalls(s,x){const way=ex(s.x).around;for(const{on,off,r,n,h}of holdPlan(s)){const talk=!way&&(h>=10||!r),left=n-r-1;
+  if(way&&x(s.d-on+2)){const a=AROUND[r%4];say(w$(a+'.',a.split(' ')[0].toLowerCase(),'holds'))} // two seconds ahead, to get your hand there
   if(x(s.d-on)){snd.hold();if(talk)say(w$('Hold.','hold','holds'))}
   // The last hold on a side runs into the switch or rest sound, which ends it.
   if(left&&x(s.d-off)){snd.off();if(talk)say(h<10?w$('And ease off.','off','holds'):left>1?w$('Ease off, and again.','again','holds'):w$('Ease off. One more.','more','holds'))}}}
 // Form cues come 8 seconds in, or for short holds once the first one has been called.
-const cueAt=s=>{const p=holdPlan(s)[0];return p&&p.h<10?p.off+1.6:8};
+const cueAt=s=>{const p=holdPlan(s)[0];return p&&ex(s.x).around?p.on+.8:p&&p.h<10?p.off+1.6:8};
 function events(s,was,now){const x=t=>was>t&&now<=t,n=nextWork(run.i);
   if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-cueAt(s))){const c=s.r%Math.max(1,ex(s.x).cues.length);say([cueOf(s),s.x+'.cue'+c])}
   if(s.k==='work'&&ex(s.x).side===1&&x(s.d/2)){snd.swap();say(w$('Switch sides.','swap'))}
   holdCalls(s,x);
   if(s.k==='reset'&&s.d>=50&&x(35))say(...explain([w$('Thirty seconds. First up:','thirty'),...nextP(n)],n,35));
   // The ten-second call never cuts off an explanation. The last three beeps still play.
-  if(x(10)&&s.d>=20&&s.k!=='ready'&&(s.k==='work'||!talking))s.k==='work'?say(w$('Ten seconds.','ten')):say(w$('Ten seconds. Get set for','set'),nameP(list[n].x));
+  if(x(10)&&s.d>=20&&!(s.k==='work'&&ex(s.x).around)&&s.k!=='ready'&&(s.k==='work'||!talking))s.k==='work'?say(w$('Ten seconds.','ten')):say(w$('Ten seconds. Get set for','set'),nameP(list[n].x));
   if(x(3)||x(2)||x(1))snd.tick()}
 function logSet(i){const s=list[i];if(s.k==='work')run.log[i]??={w:run.weights[s.x]??null,reps:s.reps}}
 function step(d,quiet){const s=list[run.i];if(d>0)logSet(run.i);
@@ -339,7 +341,7 @@ setInterval(tick,200);
 function clock(){const s=list[run.i],ms=run.paused?run.remain:run.endAt-Date.now(),t=Math.max(0,Math.ceil(ms/1000)),q=t>=100?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):t;
   if($('dn').textContent!==String(q)){$('dn').textContent=q;$('dn').setAttribute('font-size',String(q).length>3?68:94)}
   if(s.k==='work'&&ex(s.x).side===1)$('dt').textContent=ms>s.d*500?'First side':'Second side';
-  if(s.k==='work'&&ex(s.x).hold){const p=holdPlan(s),at=s.d-ms/1000,i=p.findIndex(h=>at<h.off),h=p[i];if(h)$('db').textContent=at<h.on?(h.r?'Ease off':'Get set'):`Hold ${h.r+1} of ${h.n}`}
+  if(s.k==='work'&&ex(s.x).hold){const p=holdPlan(s),at=s.d-ms/1000,i=p.findIndex(h=>at<h.off),h=p[i];if(h)$('db').textContent=at<h.on?(ex(s.x).around&&at>h.on-2?'Next: '+AROUND[h.r%4].split(' ')[0].toLowerCase():h.r?'Ease off':'Get set'):ex(s.x).around?AROUND[h.r%4]:`Hold ${h.r+1} of ${h.n}`}
   document.querySelector('#disc .pr').setAttribute('stroke-dasharray',Math.max(0,Math.min(100,ms/s.d/10))+' 100')}
 function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w.groups[s.g],R=$('run');
   R.dataset.p=s.k;R.className=col(s.g);R.dataset.c=s.g%5;
