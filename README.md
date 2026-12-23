@@ -8,4 +8,4 @@ The site is plain HTML, CSS and JavaScript, served by GitHub Pages from the `mai
 
 The coach voice in `clips/` was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a free voice model (Apache 2.0).
 
-The background music is free to share (CC0 or public domain), trimmed and matched in loudness. It comes from [Free Music Archive](https://freemusicarchive.org) and FreePD.com: Loyalty Freak Music, HoliznaCC0, Bryan Teoh, Kevin MacLeod, Brian Boyko and Alexander Nakarada. Song titles are in `music.js`.
+The background music is free to share (CC0 or public domain), trimmed and matched in loudness. It comes from [Free Music Archive](https://freemusicarchive.org) and FreePD.com: Loyalty Freak Music, HoliznaCC0, Komiku, Soft and Furious, John Bartmann, Kevin MacLeod, Bryan Teoh, Alexander Nakarada, Brian Boyko, statusq and others. Song titles are in `music.js`.
