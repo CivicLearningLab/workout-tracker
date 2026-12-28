@@ -66,6 +66,9 @@ const bare=x=>LIB[x]?.s===4||!!LIB[x]?.bw,noLoad=w=>w.groups.every(g=>g.ex.every
 const side=x=>ex(x).side?' each side':'';
 const amt=w=>w==null?'':w+' '+P().unit;
 
+// Dance sessions build on each other. This names the one to do twice first, until that is done.
+const first2=w=>{const a=w.after&&wk(w.after);return a&&sessions().filter(s=>s.wid===a.id).length<2?a:null};
+
 /* ---------- views ---------- */
 let view='today',sel=null,plan={},ed=null,doneId=null;
 const live=()=>!$('run').hidden;
@@ -74,20 +77,20 @@ function flag(w){return`<div class="flag">${w.groups.map((g,i)=>{const m=Math.ma
 // While a joint is marked sore on Today, lifting and core workouts that would load it are marked too.
 const waits=w=>!!P().hurt&&!w.care&&(w.easy?w.loads===P().hurt:w.spares!==P().hurt);
 // Sections of the Workouts tab: heading, short label for the jump buttons, which workouts go in it.
-const KINDSOF=[['Lifting days','Lifting',q=>!q.easy&&!q.care&&!q.burn&&!q.set],['Joints: calm and strengthen','Joints',q=>q.care],['Quick lifts','Quick lifts',q=>q.set==='quick'],['One weight, no bar','One weight',q=>q.set==='one'],['Circuits','Circuits',q=>q.set==='circuit'],['Core burns','Core',q=>q.burn],['Recovery days','Recovery',q=>q.easy]];
-const cur=()=>wk(sel)||wk(sessions().find(s=>wk(s.wid)&&!wk(s.wid)?.easy&&!wk(s.wid)?.care&&!wk(s.wid)?.burn)?.wid)||workouts()[0];
+const KINDSOF=[['Lifting days','Lifting',q=>!q.easy&&!q.care&&!q.burn&&!q.set&&!q.dance],['Joints: calm and strengthen','Joints',q=>q.care],['Quick lifts','Quick lifts',q=>q.set==='quick'],['One weight, no bar','One weight',q=>q.set==='one'],['Circuits','Circuits',q=>q.set==='circuit'],['Dance and plyo','Dance',q=>q.dance],['Core burns','Core',q=>q.burn],['Recovery days','Recovery',q=>q.easy]];
+const cur=()=>wk(sel)||wk(sessions().find(s=>wk(s.wid)&&!wk(s.wid)?.easy&&!wk(s.wid)?.care&&!wk(s.wid)?.burn&&!wk(s.wid)?.dance)?.wid)||workouts()[0];
 const V={
 workouts(){const w=cur();if(!w)return`<div class="wrap"><h1>No workouts yet</h1><p class="muted" style="margin:10px 0 18px">Start with a heavy, medium, light shape and pick your lifts.</p><button class="main" data-a="new">New workout</button></div>`;
  const l=sessions().find(s=>s.wid===w.id),r=w.groups[0].rounds;
- return`<div class="wrap"><h1>${esc(w.name)}</h1><p class="muted" style="margin-top:6px">${mins(w)} minutes, ${setsOf(w)} sets. ${w.note?esc(w.note):w.easy?'Light and slow, for days when you are too sore to lift.':r.map(q=>q.reps).join(', ')+' reps in '+r.map(q=>q.w).join(', ')+' seconds.'}${l?' Last done '+day(l.at)+'.':''}</p>${waits(w)?`<p style="margin-top:8px"><b>Leave this one for later.</b> It may load the area you marked as sore. Tap "It has settled" on Today when you feel better.</p>`:''}</div>
+ return`<div class="wrap"><h1>${esc(w.name)}</h1><p class="muted" style="margin-top:6px">${mins(w)} minutes, ${setsOf(w)} sets. ${w.note?esc(w.note):w.easy?'Light and slow, for days when you are too sore to lift.':r.map(q=>q.reps).join(', ')+' reps in '+r.map(q=>q.w).join(', ')+' seconds.'}${l?' Last done '+day(l.at)+'.':''}</p>${waits(w)?`<p style="margin-top:8px"><b>Leave this one for later.</b> It may load the area you marked as sore. Tap "It has settled" on Today when you feel better.</p>`:''}${first2(w)?`<p style="margin-top:8px"><b>Do "${esc(first2(w).name)}" twice first.</b> Move up when it feels easy and nothing is sore the next morning.</p>`:''}</div>
  ${flag(w)}<button class="main start" data-a="setup">${noLoad(w)?'Get ready to start':'Set weights and start'}</button>
  <div class="wrap"><div class="row" style="margin-top:14px"><button data-a="edit" data-id="${esc(w.id)}">Edit exercises and times</button><button data-a="dup" data-id="${esc(w.id)}">Duplicate</button></div>
  <h2 style="margin-top:36px">Pick a workout</h2><div class="chips">${KINDSOF.map(([,l,f],i)=>{const n=workouts().filter(f).length;return n?`<button class="chip" data-a="jump" data-i="${i}">${l}<small>${n}</small></button>`:''}).join('')}</div>
  ${KINDSOF.map(([h,,f],i)=>{const a=workouts().filter(f);return a.length?`<div class="sec" id="sec${i}"><h2 tabindex="-1">${h}</h2>${a.map(q=>`<div class="wk"><button data-a="pick" data-id="${esc(q.id)}" ${q.id===w.id?'aria-current="true"':''}><span class="mini">${q.groups.map((g,i)=>`<i class="${col(i)}"></i>`).join('')}</span><span><b>${esc(q.name)}</b><br><span class="muted" style="font-weight:400;font-size:15px">${mins(q)} min. ${waits(q)?'<b>Wait until it settles.</b> ':''}${esc(q.groups.map(g=>g.ex.map(x=>ex(x).n).join(', ')).join(', '))}</span></span></button></div>`).join('')}</div>`:''}).join('')}
  <div><button data-a="new" style="margin-top:16px">New workout</button></div></div>`},
-setup(){const w=cur();return`<div class="wrap"><button data-a="tab" data-v="workouts">Back</button><h1 style="margin-top:14px">${noLoad(w)?'Before you start':"Today's weights"}</h1><p class="muted" style="margin-top:6px">${w.care?`${w.must?`<b style="color:var(--ink)">${esc(w.must)}</b> `:''}${noLoad(w)?'No weights needed. ':''}Keep every move easy and stop before it hurts. Skip any move that makes the pain sharper. This is general guidance, not a diagnosis.</p><p style="margin-top:12px"><b>Do not exercise, and get emergency care,</b> for ${esc(w.er||'numbness around your groin, new trouble with your bladder or bowels, or new leg weakness')}. Call a doctor for ${esc(w.dr||'a fever, pain running down your leg, or pain that is getting worse or lasts more than two weeks')}.`:w.burn?`${noLoad(w)?'No weights needed.':'Use one dumbbell or kettlebell you can control, or leave a weight blank to use none.'} The clock sets the pace, so stop early if your form slips. Skip any move that hurts, and stop if your low back takes over.`:w.easy?`One light dumbbell or kettlebell is enough, about ${P().unit==='kg'?'2 to 7 kilos':'5 to 15 pounds'}. Leave a weight blank to use none. It should feel easy, like a 3 or 4 out of 10. Skip any move that hurts sharply. Dark urine or bad swelling after hard training means see a doctor that day.`:noLoad(w)?'The clock sets the pace. Stop early if your form slips, and skip any move that hurts.':(w.groups.some(g=>g.ex.some(x=>ex(x).bar))?'Total weight including the bar. For moves with a weight in each hand, enter one of them.':'Enter the weight you hold. If you hold one in each hand, enter one of them.')+' You can change it between sets, or leave it blank.'}</p>
+setup(){const w=cur();return`<div class="wrap"><button data-a="tab" data-v="workouts">Back</button><h1 style="margin-top:14px">${noLoad(w)?'Before you start':"Today's weights"}</h1><p class="muted" style="margin-top:6px">${w.care?`${w.must?`<b style="color:var(--ink)">${esc(w.must)}</b> `:''}${noLoad(w)?'No weights needed. ':''}Keep every move easy and stop before it hurts. Skip any move that makes the pain sharper. This is general guidance, not a diagnosis.</p><p style="margin-top:12px"><b>Do not exercise, and get emergency care,</b> for ${esc(w.er||'numbness around your groin, new trouble with your bladder or bowels, or new leg weakness')}. Call a doctor for ${esc(w.dr||'a fever, pain running down your leg, or pain that is getting worse or lasts more than two weeks')}.`:w.dance?`${w.jump?`<b style="color:var(--ink)">No hopping while anything hurts.</b> Wait until it settles, and do the no-jump sessions first. If you have a joint, bone, heart or balance problem, or you are pregnant, ask a doctor or physical therapist before you hop. `:'One foot stays on the floor the whole time. Skip this while anything hurts. '}Clear some space on a floor that is firm but not hard, like wood or a thin mat, and wear shoes if concrete is all you have. A strip of tape makes a good center line.</p><p style="margin-top:12px">${w.jump?'Any hop can be a step instead. Stop hopping when your landings get loud, your knees cave in, or something hurts. Do hop sessions at most twice a week, with two easy days between them.':'Keep the steps small, and stop if something hurts.'} I call each new move four beats early. The app plays its own drum beat, so pause any other music.`:w.burn?`${noLoad(w)?'No weights needed.':'Use one dumbbell or kettlebell you can control, or leave a weight blank to use none.'} The clock sets the pace, so stop early if your form slips. Skip any move that hurts, and stop if your low back takes over.`:w.easy?`One light dumbbell or kettlebell is enough, about ${P().unit==='kg'?'2 to 7 kilos':'5 to 15 pounds'}. Leave a weight blank to use none. It should feel easy, like a 3 or 4 out of 10. Skip any move that hurts sharply. Dark urine or bad swelling after hard training means see a doctor that day.`:noLoad(w)?'The clock sets the pace. Stop early if your form slips, and skip any move that hurts.':(w.groups.some(g=>g.ex.some(x=>ex(x).bar))?'Total weight including the bar. For moves with a weight in each hand, enter one of them.':'Enter the weight you hold. If you hold one in each hand, enter one of them.')+' You can change it between sets, or leave it blank.'}</p>
  ${w.groups.map((g,i)=>`<div class="tag ${col(i)}"><h3>${esc(g.n)}</h3></div>${[...new Set(g.ex)].map(x=>bare(x)?`<div class="load"><div><b>${esc(ex(x).n)}</b><small>${esc(ex(x).intro)}</small></div></div>`:loadRow(x,plan[x])).join('')}`).join('')}
- <p style="margin:22px 0 12px">Before you start: ${P().music==='own'?'play your music, turn silent mode off,':'turn your volume up'} and ${HOSTED&&'wakeLock' in navigator?'keep this app open. Your screen stays on during the workout. If it cannot, a warning shows under the timer.':`set your phone's Auto-Lock to Never (Settings, Display &amp; Brightness). If the screen locks, the calls stop.`} ${P().music==='app'?'Music plays by itself and gets quieter when the coach talks.':''}</p>
+ <p style="margin:22px 0 12px">Before you start: ${P().music==='own'&&!w.dance?'play your music, turn silent mode off,':'turn your volume up'} and ${HOSTED&&'wakeLock' in navigator?'keep this app open. Your screen stays on during the workout. If it cannot, a warning shows under the timer.':`set your phone's Auto-Lock to Never (Settings, Display &amp; Brightness). If the screen locks, the calls stop.`} ${P().music==='app'&&!w.dance?'Music plays by itself and gets quieter when the coach talks.':''}</p>
  <div class="row"><button data-a="test">Test the sound</button></div></div><button class="main start" style="margin-top:20px" data-a="go">Start workout</button>`},
 progress(){const ss=sessions(),by={};[...ss].reverse().forEach(s=>s.log.forEach(e=>{if(e.w!=null&&e.reps>0)(by[e.x]??={n:e.n,u:s.unit,a:{}}).a[s.id]=Math.max(by[e.x].a[s.id]||0,e.w)}));
  if(!ss.length)return`<div class="wrap"><h1>Your lifts will build up here</h1><p class="muted" style="margin:10px 0 18px;max-width:55ch">Finish a workout and every set is logged with its weight and reps. Then you can compare your first, best and latest weight for each lift.</p><button class="main" data-a="tab" data-v="today">Go to today</button></div>`;
@@ -105,7 +108,7 @@ sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="$
  <fieldset><legend>Weights</legend>${o('unit','lb','Pounds','Buttons step by 5.')}${o('unit','kg','Kilograms','Buttons step by 2.5.')}<label class="muted" for="bar">Bar weight</label><input id="bar" inputmode="decimal" value="${barW()}" style="max-width:120px;display:block"></fieldset>
  <fieldset><legend>Runs</legend>${o('dist','mi','Miles','Pace shows per mile.')}${o('dist','km','Kilometres','Pace shows per kilometre.')}</fieldset>
  <fieldset><legend>Your log</legend><p id="sy">${syncText()}</p>${HOSTED?`<div class="row" style="margin-top:12px"><button data-a="backup">Save a backup</button><button data-a="restore">Restore a backup</button></div>`:''}</fieldset></div>`},
-edit(){const w=ed;const opts=x=>['Heavy lifts','Medium lifts','Light lifts','Recovery moves','Relief moves','Core burn moves','Daily plan moves'].map((g,i)=>`<optgroup label="${g}">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
+edit(){const w=ed;const opts=x=>['Heavy lifts','Medium lifts','Light lifts','Recovery moves','Relief moves','Core burn moves','Daily plan moves','Dance combos'].map((g,i)=>`<optgroup label="${g}">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
  return`<div class="wrap"><div class="row"><button class="main" data-a="edone">Done</button><span class="muted">${mins(w)} minutes. Changes save as you go.</span></div>
  <label for="wn" style="display:block;margin-top:18px">Workout name</label><input id="wn" value="${esc(w.name)}" data-f="name">
  <div class="row" style="margin-top:12px"><label class="grow">Get ready, seconds<input id="wr" inputmode="numeric" data-f="ready" value="${w.ready}"></label><label class="grow">Reset between groups, seconds<input id="ws" inputmode="numeric" data-f="reset" value="${w.reset}"></label></div>
@@ -232,7 +235,7 @@ async function heal(back){if(!ac||healing||document.visibilityState!=='visible')
   setDead(!ok);if(ok&&lost)catchUp()}
 // Says where the workout is now, in place of calls that were lost.
 function catchUp(){if(!run||run.paused||!live())return;const s=list[run.i],left=(run.endAt-Date.now())/1000,n=nextWork(run.i);
-  if(s.d-left<3)return announce();if(left<4)return;
+  if(s.d-left<3)return announce();if(left<4||beatOf(s))return;
   if(s.k==='work')return say(nameP(s.x),...repsP(s));
   const head=[w$(s.k==='rest'?'Rest. Next up:':'Get ready. First up:',s.k==='rest'?'rest':'ready'),...nextP(n)];say(...(left<15?head:explain(head,n,left)))}
 addEventListener('click',()=>{if(!ac)return;if(dead){try{newAudio()}catch{return}resume();heal()}else if(ac.state!=='running')resume()},true);
@@ -248,7 +251,7 @@ const getFile=f=>raws[f]??=fetch('clips/'+f+'.mp3?v='+VOICE[f].v).then(r=>{if(!r
 // Decoded at the recording's own rate, which halves the memory it takes.
 const decode=b=>{try{return new OfflineAudioContext(1,1,24000).decodeAudioData(b)}catch{return ac.decodeAudioData(b)}};
 const getClip=f=>bufs[f]??=getFile(f).then(b=>decode(b.slice(0))).then(b=>{delete raws[f];return b}).catch(e=>{delete bufs[f];throw e});
-const filesFor=w=>typeof VOICE==='undefined'||P().voice!=='coach'||P().coach==='none'?[]:['words',P().unit,...(w.groups.some(g=>g.ex.some(x=>ex(x).hold))?['holds']:[]),...new Set(w.groups.flatMap(g=>g.ex))].filter(f=>VOICE[f]);
+const filesFor=w=>typeof VOICE==='undefined'||P().voice!=='coach'||P().coach==='none'?[]:['words',P().unit,...(w.groups.some(g=>g.ex.some(x=>ex(x).hold))?['holds']:[]),...(dancing(w)?['beat']:[]),...new Set(w.groups.flatMap(g=>g.ex))].filter(f=>VOICE[f]);
 const fetchVoice=w=>filesFor(w).forEach(f=>bufs[f]||getFile(f).catch(()=>{}));
 const loadVoice=w=>filesFor(w).forEach(f=>getClip(f).catch(()=>{}));
 async function clip({f,at},me){try{const b=await Promise.race([getClip(f),wait(3000).then(()=>{throw 0})]);if(me!==sayId)return true;
@@ -272,12 +275,44 @@ let first=true; // the first device-voice line is not delayed, so it still count
 
 /* ---------- music ---------- */
 const calm=w=>!!(w.easy||w.care),tuneIn=()=>Music.set({vol:P().mvol,skip:P().skip});
-function playMusic(){tuneIn();if(P().music==='app'&&run&&!run.paused&&!run.mute)Music.play(calm(run.w));showMusic()}
-function showMusic(){$('mu').hidden=P().music!=='app';$('mb').textContent=run?.mute?'Music on':'Music off';$('mn').textContent=run?.mute?'':Music.now?.n||''}
+function playMusic(){tuneIn();if(P().music==='app'&&run&&!run.paused&&!run.mute&&!dancing(run.w))Music.play(calm(run.w));showMusic()}
+function showMusic(){$('mu').hidden=P().music!=='app'||!!run&&dancing(run.w);$('mb').textContent=run?.mute?'Music on':'Music off';$('mn').textContent=run?.mute?'':Music.now?.n||''}
 Music.onchange(()=>{showMusic();if(view==='sound')document.querySelectorAll('[data-a=hear]').forEach(b=>b.textContent=Music.only===b.dataset.id?'Stop':'Play')});
 const inStyle=g=>TRACKS.filter(t=>g==='calm'?t.easy:t.g===g);
 function showStyles(){for(const b of document.querySelectorAll('[data-style]')){const l=inStyle(b.dataset.style),n=l.filter(t=>!P().skip[t.id]).length;b.checked=n>0;b.indeterminate=n>0&&n<l.length;$('sn-'+b.dataset.style).textContent=n+' of '+l.length}}
 let testing;const endPreview=()=>{clearTimeout(testing);if(!live()&&Music.on)Music.stop()};
+
+/* ---------- dance: moves called on the beat ---------- */
+// A combo is an eight-count lead-in, then one move for every eight counts, going around seq until the set ends. Each new move is called on count five of the one before.
+const beatOf=s=>s?.k==='work'?ex(s.x).beat:null,dancing=w=>w.groups.some(g=>g.ex.some(x=>ex(x).beat));
+const moveAt=(s,p)=>{const b=beatOf(s);return p>=0&&p<Math.floor(s.d/b.e+1e-6)-1?b.seq[p%b.seq.length]:null};
+const COUNT=['five','six','seven','eight'];
+// The word for beat n of a combo, if any: the first move and the count-in, then each change.
+const callAt=(s,n)=>{const p=Math.floor(n/8)-1,b=n%8;if(p<0)return b===1?moveAt(s,0):b>3?COUNT[b-4]:null;const m=moveAt(s,p+1);return b===4&&m&&m!==moveAt(s,p)?m:null};
+let words=[],beatBuf=null,shown='';
+const stepEl=()=>{const s=list[run.i];return s.d-(run.paused?run.remain:run.endAt-Date.now())/1000};
+function endBeat(){Beat.quiet();words.forEach(w=>{try{w.stop?w.stop():clearTimeout(w)}catch{}});words=[];shown=''}
+// Runs a few times a second. Between combos it keeps a quiet version of the same beat going.
+function beats(){if(!run||!dancing(run.w))return;const s=list[run.i],b=beatOf(s),e=(b||ex(list.slice(run.i).find(q=>beatOf(q))?.x||list.findLast(q=>beatOf(q)).x).beat).e,T=e/8,i=run.i,c=P().coach!=='none';
+  const vol=(P().music==='app'?P().mvol:.5)*(b?.9:talking?.3:.6);
+  if(b&&c&&line('beat.five'))getClip('beat').then(v=>beatBuf=v).catch(()=>{});else beatBuf=null;
+  Beat.run(ac,run.at+'/'+i,stepEl(),T,vol,n=>n*T>s.d-.05?null:{soft:!b,lead:b&&n<8,fill:b&&n>=8&&moveAt(s,Math.floor(n/8))!==moveAt(s,Math.floor(n/8)-1)},b&&c?(n,t)=>{
+    const k=callAt(s,n);if(!k)return;const u=line('beat.'+k);
+    if(u&&beatBuf){words.push(Beat.word(beatBuf,u.at,t));if(words.length>12)words.shift();return}
+    if(MOVES[k])words.push(setTimeout(()=>{if(run&&run.i===i&&!run.paused)say([MOVES[k].n+'.'])},(t-ac.currentTime)*1000))}:null)}
+const FOOT='M0-21C9-21 11-12 9-3C8 3 9 8 8 14C7 21-6 21-7 14C-8 8-6 4-8-3C-10-12-8-21 0-21Z';
+const feet=(id,m,big)=>`<circle class="pl" cx="100" cy="100" r="99"/><line class="mid" x1="100" y1="34" x2="100" y2="${big?146:166}"/><path class="f" id="${id}l" d="${FOOT}"/><path class="f" id="${id}r" d="${FOOT}"/>${big?[...Array(8)].map((_,i)=>`<circle class="c" cx="${58+i*12}" cy="164" r="4.5"/>`).join('')+'<text id="ftt" x="100" y="187" font-size="15"></text><text id="ftc" x="100" y="28" font-size="22"></text>':''}`;
+function place(id,m,n,big){const f=MOVES[m].f[n%MOVES[m].f.length],cy=big?90:100;[['l',0,-1],['r',3,1]].forEach(([q,o,flip])=>{const e=$(id+q);if(!e)return;e.style.transform=`translate(${100+f[o]*24}px,${cy+f[o+1]*24}px) scale(${flip*(f[o+2]?.85:1)},${f[o+2]?.85:1})`;e.classList.toggle('up',!!f[o+2])})}
+// Draws the feet for the beat we are on. In a rest it shows the moves that come next, at the same speed.
+function showFeet(){if(!run||!live())return;const s=list[run.i],b=beatOf(s);
+  if(b){const n=Math.max(0,Math.floor(stepEl()/(b.e/8)+.02)),k=run.i+'/'+n;$('ftt').textContent=Math.max(0,Math.ceil(s.d-stepEl()))+' s left';if(k===shown)return;shown=k;
+    const p=Math.floor(n/8)-1,m=moveAt(s,Math.max(0,p));if(!m)return;const nx=moveAt(s,Math.max(0,p)+1);
+    place('ft',m,p<0?MOVES[m].f.length-1:n%8,1);$('ftc').textContent=p<0?(n%8>3?n%8+1:'Get set'):n%8+1;
+    document.querySelectorAll('#ft .c').forEach((c,i)=>c.classList.toggle('on',i<=n%8));
+    if($('rh').textContent!==MOVES[m].n)$('rh').textContent=MOVES[m].n;const t=p<0?'First move':nx?'Next: '+MOVES[nx].n:'Last eight';if($('rs').textContent!==t)$('rs').textContent=t}
+  else{const j=nextWork(run.i),q=j>=0&&beatOf(list[j]);if(!q||!$('nx0l'))return;const n=Math.floor(stepEl()/(q.e/8));if(n!==shown){shown=n;[...new Set(q.seq)].forEach((m,i)=>place('nx'+i,m,n))}}}
+(function frame(){requestAnimationFrame(frame);if(run&&!run.paused&&dancing(run.w))showFeet()})();
+const nextFeet=j=>`<div class="next">${[...new Set(beatOf(list[j]).seq)].map((m,i)=>`<div><svg class="feet" viewBox="0 0 200 200" aria-hidden="true">${feet('nx'+i,m)}</svg>${MOVES[m].n}</div>`).join('')}</div>`;
 
 /* ---------- running a workout ---------- */
 let list=[],lock=null,lastTick=0,checked=0,drawn=-1;
@@ -288,16 +323,17 @@ const count=s=>ex(s.x).time?s.d+' seconds'+(ex(s.x).side===1?', half each side':
 const target=j=>{const s=list[j],w=run.weights[s.x];return count(s)+(w!=null?' at '+amt(w):'')};
 // Spoken parts
 const w$=(t,k,f='words')=>[t,f+'.'+k],nameP=(x,end='.')=>[ex(x).n+end,x+'.name'];
-const repsP=s=>ex(s.x).time?[w$('Keep going until I call time.','keep')]:[w$(s.reps+' reps'+(ex(s.x).side?'':'.'),'r'+s.reps),...(ex(s.x).side?[w$('each side.','side')]:[])];
+const repsP=s=>beatOf(s)?[]:ex(s.x).time?[w$('Keep going until I call time.','keep')]:[w$(s.reps+' reps'+(ex(s.x).side?'':'.'),'r'+s.reps),...(ex(s.x).side?[w$('each side.','side')]:[])];
 const nextP=j=>{const s=list[j],w=run.weights[s.x];return[nameP(s.x),...repsP(s),...(w!=null?[['At '+w+' '+unitSay()+'.',P().unit+'.'+w,1]]:[])]};
 // The full explanation comes before an exercise's first set if it fits in the seconds left. Otherwise the short one does.
-const explain=(head,j,left)=>{const x=list[j].x,e=ex(x),how=[e.how,x+'.how'];if(P().coach!=='full'||!firstTime(j))return head;
+const explain=(head,j,left)=>{const x=list[j].x,e=ex(x),how=[e.how,x+'.how'];if(P().coach!=='full')return head;if(!firstTime(j))return e.beat?[...head,[e.cues[list[j].r%e.cues.length],x+'.cue'+list[j].r%e.cues.length]]:head;
   return[...head,e.how&&secs([...head,how])+3.5<=left?how:[e.intro,x+'.intro']]};
 const cueOf=s=>{const c=ex(s.x).cues;return c.length?c[s.r%c.length]:''};
 async function stayAwake(){if(!run||run.paused)return;try{lock=await navigator.wakeLock.request('screen');$('rw').textContent=''}catch{if(document.visibilityState==='visible')$('rw').textContent='Your screen may lock and stop the sound. Set Auto-Lock to Never.'}}
 function openRun(){list=steps(run.w);$('run').hidden=false;$('nav').hidden=$('top').hidden=true;drawn=-1;showMusic();$('st').innerHTML=list.map(s=>`<i class="${s.k==='work'?'':'r'}" style="flex:${s.d}"></i>`).join('');paint()}
 function begin(w){w=clone(w||cur());run={w,i:0,remain:0,endAt:0,paused:false,weights:{...plan},log:{},ms:0,at:Date.now()};wakeAudio();endPreview();list=steps(w);lastTick=checked=Date.now();unlock();loadVoice(w);run.endAt=Date.now()+list[0].d*1000;openRun();playMusic();announce();stayAwake();saveRun()}
 function announce(){const s=list[run.i],n=nextWork(run.i);
+  if(beatOf(s)){hush();return}
   if(s.k==='work'){snd.go();say(w$('Go.','go'),...repsP(s))}
   else if(s.k==='rest'){snd.rest();say(...explain([w$('Rest. Next up:','rest'),...nextP(n)],n,s.d))}
   else if(s.k==='reset'){snd.rest();const g=run.w.groups[s.g],b=run.w.groups[s.g-1].n,xs=[...new Set(g.ex)];
@@ -318,7 +354,8 @@ function holdCalls(s,x){const way=ex(s.x).around;for(const{on,off,r,n,h}of holdP
   if(left&&x(s.d-off)){snd.off();if(talk)say(h<10?w$('And ease off.','off','holds'):left>1?w$('Ease off, and again.','again','holds'):w$('Ease off. One more.','more','holds'))}}}
 // Form cues come 8 seconds in, or for short holds once the first one has been called.
 const cueAt=s=>{const p=holdPlan(s)[0];return p&&ex(s.x).around?p.on+.8:p&&p.h<10?p.off+1.6:8};
-function events(s,was,now){const x=t=>was>t&&now<=t,n=nextWork(run.i);
+function events(s,was,now){if(beatOf(s))return; // the beat has its own calls
+  const x=t=>was>t&&now<=t,n=nextWork(run.i);
   if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-cueAt(s))){const c=s.r%Math.max(1,ex(s.x).cues.length);say([cueOf(s),s.x+'.cue'+c])}
   if(s.k==='work'&&ex(s.x).side===1&&x(s.d/2)){snd.swap();say(w$('Switch sides.','swap'))}
   holdCalls(s,x);
@@ -328,16 +365,16 @@ function events(s,was,now){const x=t=>was>t&&now<=t,n=nextWork(run.i);
   if(x(3)||x(2)||x(1))snd.tick()}
 function logSet(i){const s=list[i];if(s.k==='work')run.log[i]??={w:run.weights[s.x]??null,reps:s.reps}}
 function step(d,quiet){const s=list[run.i];if(d>0)logSet(run.i);
-  let i=run.i+d;if(i<0)i=0;if(i>=list.length){finish();return false}
+  endBeat();let i=run.i+d;if(i<0)i=0;if(i>=list.length){finish();return false}
   run.i=i;if(list[i].k==='work')delete run.log[i];
   const base0=quiet?run.endAt:Date.now();run.endAt=base0+list[i].d*1000;run.remain=list[i].d*1000;
   if(!quiet){lastTick=Date.now();paint();if(!run.paused)announce();else hush()}saveRun();return true}
 function tick(){if(!run||run.paused||!live())return;const now=Date.now(),was=(run.endAt-lastTick)/1000,gap=now-lastTick;
-  if(gap>300000){run.remain=Math.max(1000,run.endAt-lastTick);run.paused=true;lastTick=now;hush();Music.pause();saveRun();paint();toast('Paused, because you were away for over five minutes');return}
+  if(gap>300000){run.remain=Math.max(1000,run.endAt-lastTick);run.paused=true;lastTick=now;hush();endBeat();Music.pause();saveRun();paint();toast('Paused, because you were away for over five minutes');return}
   run.ms+=gap;lastTick=now;let moved=false;
   while(now>=run.endAt){if(!step(1,true))return;moved=true}
   if(moved){paint();if(!kicking||dead)announce()}else{if(!kicking||dead)events(list[run.i],was,(run.endAt-now)/1000);clock()}
-  if(now-checked>3000){checked=now;heal()}
+  beats();if(now-checked>3000){checked=now;heal()}
   if(run)run.remain=run.endAt-now;if(now%2000<250)saveRun()}
 setInterval(tick,200);
 function clock(){const s=list[run.i],ms=run.paused?run.remain:run.endAt-Date.now(),t=Math.max(0,Math.ceil(ms/1000)),q=t>=100?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):t;
@@ -346,17 +383,18 @@ function clock(){const s=list[run.i],ms=run.paused?run.remain:run.endAt-Date.now
   if(s.k==='work'&&ex(s.x).hold){const p=holdPlan(s),at=s.d-ms/1000,i=p.findIndex(h=>at<h.off),h=p[i];if(h)$('db').textContent=at<h.on?(ex(s.x).around&&at>h.on-2?'Next: '+AROUND[h.r%4].split(' ')[0].toLowerCase():h.r?'Ease off':'Get set'):ex(s.x).around?AROUND[h.r%4]:`Hold ${h.r+1} of ${h.n}`}
   document.querySelector('#disc .pr').setAttribute('stroke-dasharray',Math.max(0,Math.min(100,ms/s.d/10))+' 100')}
 function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w.groups[s.g],R=$('run');
-  R.dataset.p=s.k;R.className=col(s.g);R.dataset.c=s.g%5;
+  if(beatOf(s))R.dataset.beat=1;else delete R.dataset.beat;R.dataset.p=s.k;R.className=col(s.g);R.dataset.c=s.g%5;
   $('pz').textContent=run.paused?'Resume':'Pause';
   const up=s.k==='work'?s:list[n];
   $('rg').textContent=`${g.n}, round ${up.r+1} of ${g.rounds.length}`;
   $('rh').textContent=s.k==='work'?ex(s.x).n:({ready:'Get ready',rest:'Rest',reset:g.ex.every(bare)?'Rest':'Reset weights'})[s.k];
   $('rs').textContent=s.k==='work'?target(run.i):s.k==='reset'?`Then ${ex(list[n].x).n}, ${count(list[n])}`:`Next: ${ex(list[n].x).n}, ${target(n)}`;
-  $('dt').textContent=s.k==='work'?'Work':({ready:'Starts in',rest:'Rest',reset:'Reset'})[s.k];$('db').textContent=ex(up.x).time?'steady':up.reps+(side(up.x)||' reps');
+  $('dt').textContent=s.k==='work'?'Work':({ready:'Starts in',rest:'Rest',reset:'Reset'})[s.k];$('db').textContent=beatOf(up)?'dance':ex(up.x).time?'steady':up.reps+(side(up.x)||' reps');
+  if(beatOf(s)&&$('ft').dataset.i!==String(run.i)){$('ft').innerHTML=feet('ft',0,1);$('ft').dataset.i=run.i}
   $('rc').textContent=s.k==='work'?cueOf(s):firstTime(n)?ex(list[n].x).intro:cueOf(list[n]);
   if(drawn!==run.i||s.k==='work'){drawn=run.i;const l=p>=0&&run.log[p];
-    $('rl').innerHTML=(s.k==='rest'||s.k==='reset')&&l?`<b>Log ${esc(ex(list[p].x).n)}, round ${list[p].r+1}</b><div class="logs">${bare(list[p].x)?'':`<label>Weight (${P().unit})${stepper('lw:'+p,l.w,'Weight lifted')}</label>`}<label>Reps done${stepper('lr:'+p,l.reps,'Reps done')}</label></div>`+(s.k==='reset'&&!g.ex.every(bare)?`<h3 style="margin-top:18px">Load for ${esc(g.n)}</h3>${[...new Set(g.ex)].filter(x=>!bare(x)).map(x=>loadRow(x,run.weights[x])).join('')}`:''):s.k==='work'&&n>=0?`<p style="text-align:center;font-weight:600">Then ${list[run.i+1]?.k==='reset'&&!run.w.groups[list[run.i+1].g].ex.every(bare)?'reset your weights':esc(ex(list[n].x).n)}</p>`:''}
-  [...$('st').children].forEach((e,i)=>e.classList.toggle('on',i<=run.i));clock()}
+    $('rl').innerHTML=(s.k==='rest'||s.k==='reset')&&l&&!beatOf(list[p])?`<b>Log ${esc(ex(list[p].x).n)}, round ${list[p].r+1}</b><div class="logs">${bare(list[p].x)?'':`<label>Weight (${P().unit})${stepper('lw:'+p,l.w,'Weight lifted')}</label>`}<label>Reps done${stepper('lr:'+p,l.reps,'Reps done')}</label></div>`+(s.k==='reset'&&!g.ex.every(bare)?`<h3 style="margin-top:18px">Load for ${esc(g.n)}</h3>${[...new Set(g.ex)].filter(x=>!bare(x)).map(x=>loadRow(x,run.weights[x])).join('')}`:''):s.k==='work'&&n>=0?`<p style="text-align:center;font-weight:600">Then ${list[run.i+1]?.k==='reset'&&!run.w.groups[list[run.i+1].g].ex.every(bare)?'reset your weights':esc(ex(list[n].x).n)}</p>`:'';if(s.k!=='work'&&beatOf(list[n]))$('rl').innerHTML+=nextFeet(n);shown=''}
+  [...$('st').children].forEach((e,i)=>e.classList.toggle('on',i<=run.i));clock();if(dancing(run.w))showFeet()}
 function finish(){hush();const log=Object.keys(run.log).map(Number).sort((a,b)=>a-b).map(i=>{const s=list[i],l=run.log[i];return{x:s.x,n:ex(s.x).n,g:run.w.groups[s.g].n,r:s.r,w:l.w,reps:l.reps,t:s.reps}});
   const all=Object.keys(run.log).length===list.filter(s=>s.k==='work').length;
   const main=list.map((s,i)=>s.k==='work'&&!run.w.groups[s.g].extra?i:-1).filter(i=>i>=0);
@@ -364,8 +402,8 @@ function finish(){hush();const log=Object.keys(run.log).map(Number).sort((a,b)=>
   if(all){snd.done();say(w$('Workout complete. Great work.','done'))}
   closeRun(log.length?'done':home())}
 const home=()=>run?.w.plan?'today':'workouts';
-function closeRun(v){run=null;Music.stop(3);for(const f in bufs)if(f!=='words')delete bufs[f];saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
-function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=checked=Date.now();run.endAt=Date.now()+run.remain;playMusic();stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();Music.pause();try{lock?.release()}catch{}}saveRun();paint()}
+function closeRun(v){endBeat();run=null;Music.stop(3);for(const f in bufs)if(f!=='words')delete bufs[f];saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
+function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=checked=Date.now();run.endAt=Date.now()+run.remain;playMusic();stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();endBeat();Music.pause();try{lock?.release()}catch{}}saveRun();paint()}
 const back=()=>{if(document.visibilityState!=='visible')return;heal(true);if(live()){stayAwake();tick()}};
 document.addEventListener('visibilitychange',back);addEventListener('pageshow',e=>{if(e.persisted)back()});
 
