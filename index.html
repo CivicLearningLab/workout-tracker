@@ -68,6 +68,8 @@ nav button[aria-current=page]{color:var(--ink);box-shadow:inset 0 4px var(--ink)
 .rt{display:flex;justify-content:space-between;align-items:center;padding-top:10px;font-weight:600}
 #rh{font-size:clamp(42px,12vw,68px);text-align:center;margin-top:2px}
 #rs{text-align:center;font-size:19px;font-weight:600;line-height:1.3;margin-top:4px}
+#rk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:12px}#rk[hidden]{display:none}
+#rk b{display:block;font:800 23px/1.1 var(--head)}#rk small{display:block;font-size:14px;line-height:1.35}#rk input{background:var(--bg);color:var(--ink)}
 #disc{display:block;width:min(74vw,42vh,380px)!important;padding:0!important;margin-block:12px}
 #run[data-p=rest] #disc,#run[data-p=reset] #disc{width:min(54vw,29vh,280px)!important}
 #disc .pl{fill:#121212}#disc .tr{fill:none;stroke:#fff3;stroke-width:9}#disc .pr{fill:none;stroke:#fff;stroke-width:9}
@@ -124,6 +126,7 @@ body,#run{padding-top:env(safe-area-inset-top)}.ctl{padding-bottom:max(10px,env(
 <section id="run" hidden aria-label="Workout in progress">
   <div class="rt"><span id="rg"></span><button data-a="end">End</button></div>
   <h1 id="rh"></h1><p id="rs"></p>
+  <div id="rk" hidden></div>
   <svg id="disc" viewBox="0 0 200 200" role="timer" aria-label="Time left"><circle class="pl" cx="100" cy="100" r="99"/><circle class="gr" cx="100" cy="100" r="78"/><circle class="tr" cx="100" cy="100" r="89"/><circle class="pr" cx="100" cy="100" r="89" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 100 100)"/><text id="dt" x="100" y="58" font-size="19"></text><text id="dn" x="100" y="128" font-size="84"></text><text id="db" x="100" y="156" font-size="21"></text></svg>
   <svg id="ft" class="feet" viewBox="0 0 200 200" role="img" aria-label="Where your feet go"></svg>
   <p id="rc" aria-live="polite"></p><div id="mu" hidden><button data-a="muted" id="mb"></button><span id="mn"></span><button data-a="song">Next song</button></div><div id="rl"></div><p id="ra" class="warn" role="status"></p><p id="rw" class="warn"></p>
