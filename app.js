@@ -108,7 +108,7 @@ sound(){const p=P(),o=(n,v,t,d)=>`<label class="opt"><input type="radio" name="$
  <fieldset><legend>Weights</legend>${o('unit','lb','Pounds','Buttons step by 5.')}${o('unit','kg','Kilograms','Buttons step by 2.5.')}</fieldset>
  <fieldset><legend>Runs</legend>${o('dist','mi','Miles','Pace shows per mile.')}${o('dist','km','Kilometres','Pace shows per kilometre.')}</fieldset>
  <fieldset><legend>Your log</legend><p id="sy">${syncText()}</p>${HOSTED?`<div class="row" style="margin-top:12px"><button data-a="backup">Save a backup</button><button data-a="restore">Restore a backup</button></div>`:''}</fieldset></div>`},
-edit(){const w=ed;const opts=x=>['Heavy lifts','Medium lifts','Light lifts','Recovery moves','Relief moves','Core burn moves','Daily plan moves','Dance combos','Warm-up moves'].map((g,i)=>`<optgroup label="${g}">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
+edit(){const w=ed;const opts=x=>['Heavy lifts','Medium lifts','Light lifts','Recovery moves','Relief moves','Core burn moves','Daily plan moves','Dance combos','Warm-up and cardio moves'].map((g,i)=>`<optgroup label="${g}">${Object.entries(LIB).filter(e=>e[1].s===i).map(([k,l])=>`<option value="${k}" ${k===x?'selected':''}>${l.n}</option>`).join('')}</optgroup>`).join('')+`<optgroup label="Yours">${Object.values(S.exercises).filter(c=>!c.del).map(c=>`<option value="${esc(c.id)}" ${c.id===x?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="+">Add your own…</option></optgroup>`;
  return`<div class="wrap"><div class="row"><button class="main" data-a="edone">Done</button><span class="muted">${mins(w)} minutes. Changes save as you go.</span></div>
  <label for="wn" style="display:block;margin-top:18px">Workout name</label><input id="wn" value="${esc(w.name)}" data-f="name">
  <div class="row" style="margin-top:12px"><label class="grow">Get ready, seconds<input id="wr" inputmode="numeric" data-f="ready" value="${w.ready}"></label><label class="grow">Reset between groups, seconds<input id="ws" inputmode="numeric" data-f="reset" value="${w.reset}"></label></div>
@@ -129,13 +129,14 @@ const lifting=s=>{const w=wk(s.wid);return!s.plan&&!(w?.easy||w?.care||w?.burn)&
 const past=()=>[...sessions().map(s=>({at:s.at,key:s.plan&&s.did>=.5?s.plan:'',hard:s.plan?!!s.hard&&s.did>=.34:lifting(s),ramp:s.ramp,name:s.name})),
   ...runs().filter(r=>r.secs>=2700||km(r)>=6.4).map(r=>({at:+dt(r.day)+DAY/2,key:'',hard:true,run:1,name:'your run'}))].sort((a,b)=>b.at-a.at);
 const after=(list,h)=>{const l=h.find(e=>list.includes(e.key));return list[(l?list.indexOf(l.key)+1:0)%list.length]};
+const BS=['b1','b2','b3'],PACE='Go fast enough that you can talk but not sing.';
 function pick(at,h,hurt,sore){
   if(hurt)return{key:after(hurt==='upper'?['c1','e3']:['c1','e1'],h),why:'Gentle work only until you tell the app it has settled.'};
   const y=h.find(e=>e.hard&&ago(e.at,at)<=1&&ago(e.at,at)>=0);
-  if(sore)return{key:after(['e1','e2'],h),why:'You said you are sore, so today is easy. The strength day waits for you.'};
-  if(y)return{key:after(['e1','e2'],h),why:`You worked hard ${ago(y.at,at)?'yesterday':'today'}${y.run?' on your run':''}, so this one is easy.`};
-  if(!h.length)return{key:'e1',why:'An easy first day to learn the moves. Strength starts next time.'};
-  const l=h.find(e=>e.hard);return{key:after(['p1','p2','p3'],h),hard:1,why:l?`Your last hard day was ${many(ago(l.at,at),'day')} ago, so you are ready to lift.`:'You had an easy day, so today you lift.'}}
+  if(sore)return{key:after(BS,h),short:1,why:'You said you are sore, so today is one lap instead of two. Go at an easy pace. The strength day waits for you.'};
+  if(y)return{key:after(BS,h),why:`You worked hard ${ago(y.at,at)?'yesterday':'today'}${y.run?' on your run':''}, so today is cardio and light strength. ${PACE}`};
+  if(!h.length)return{key:'b1',why:`Cardio and light strength to start. Heavier lifting starts next time. ${PACE}`};
+  const l=h.find(e=>e.hard);return{key:after(['p1','p2','p3'],h),hard:1,why:l?`Your last hard day was ${many(ago(l.at,at),'day')} ago, so you are ready to lift.`:'You had a lighter day, so today you lift.'}}
 // After a flare-up or two weeks without lifting, weights come back in two steps: 60%, then 80%.
 function rampNow(h){const p=P(),hs=h.filter(e=>e.hard&&!e.run),since=p.settled||0,n=hs.filter(e=>e.at>since&&e.ramp).length;
   if(since&&n<2&&Date.now()-since<60*DAY)return n?.8:.6;
@@ -152,14 +153,14 @@ const nextCore=()=>{const c=cycle(),l=sessions().find(coreOf);return c[(l?c.find
 const lastCore=w=>{const s=sessions().find(s=>coreOf(s)===w.id);if(!s)return'';const l=s.log.filter(e=>s.core?e.core:1),sum=k=>l.reduce((a,e)=>a+Math.min(e[k],e.t),0);return sum('reps')<sum('t')?` Last time you got ${sum('reps')} of ${sum('t')} reps. Try to beat that.`:' You finished every rep last time.'};
 function today(){const h=past(),p=P(),hurt=p.hurt||'',on=adds(),done=h.find(e=>ago(e.at,Date.now())===0&&(e.key||e.hard));
   const d=pick(Date.now(),h,hurt,p.sore===ymd()),T=DAILY[d.key],care=on.flatMap(i=>wk(i)?.care?extra(clone(once(wk(i)).groups)):[]),has=k=>!hurt&&on.includes(k);
-  const body=T.groups.filter(g=>!g.end),end=T.groups.filter(g=>g.end),core=has('core')&&nextCore(),xs=core?extra(clone(core.groups)).map(g=>({...g,core:1})):[],n=sessions().filter(s=>s.plan&&s.plan!=='extra'&&!!s.hard===!!d.hard).length;
+  const body=T.groups.filter(g=>!g.end).map(g=>d.short?{...g,rounds:g.rounds.slice(0,1)}:g),end=T.groups.filter(g=>g.end),core=has('core')&&nextCore(),xs=core?extra(clone(core.groups)).map(g=>({...g,core:1})):[],n=sessions().filter(s=>s.plan&&s.plan!=='extra'&&!!s.hard===!!d.hard).length;
   const wu=done||p.warm==='off'?null:d.hard?WARM.lift(T,turn(n)):WARM.easy(d.key,n+Math.floor(n/2),hurt),warm=wu?[wu]:[];
-  if(hurt)for(const l of[care,body])l.forEach((g,i)=>l[i]={...g,ex:g.ex.map(x=>x==='pushup'?'wallpush':x)}); // the gentler version while a joint hurts
+  if(hurt)care.forEach(g=>g.ex=g.ex.map(x=>x==='pushup'?'wallpush':x)); // the gentler version while a joint hurts
   const groups=done?[...care,...xs]:[...warm,...care,...body,...(d.hard&&has('more')?extra(T.more):[]),...xs,...end];
   const ramp=d.hard&&!done?rampNow(h):1;
-  return{d,done,hurt,ramp,hard:!!d.hard&&!done,w:{id:'daily',...(core?{core:core.id}:{}),plan:done?'extra':d.key,hard:d.hard&&!done?1:0,ramp,name:done?'Extras':T.name,easy:!d.hard||done?1:0,ready:30,reset:T.reset,groups}}}
+  return{d,done,hurt,ramp,hard:!!d.hard&&!done,w:{id:'daily',...(core?{core:core.id}:{}),plan:done?'extra':d.key,hard:d.hard&&!done?1:0,ramp,name:done?'Extras':T.name,easy:done||hurt?1:0,ready:30,reset:T.reset,groups}}}
 const tomorrow=t=>{const h=[{at:Date.now(),key:t.done?'':t.d.key,hard:t.hard},...past()];return pick(Date.now()+DAY,h,t.hurt,false)};
-const kind=k=>({p:'Strength day',e:'Easy day',c:'Calm day'})[k[0]];
+const kind=k=>({p:'Strength day',b:'Cardio day',e:'Easy day',c:'Calm day'})[k[0]];
 // Weights carry over from last time. They only go up when you say so. After two sessions with every rep done, the app suggests one step more.
 function ready2(x){const a=[];for(const s of sessions()){const l=s.log.filter(e=>e.x===x&&e.w!=null);if(l.length&&!s.ramp)a.push({w:Math.max(...l.map(e=>e.w)),hit:l.every(e=>e.reps>=e.t)});if(a.length>1)break}return a.length>1&&a[0].w>0&&a[0].w===a[1].w&&a[0].hit&&a[1].hit?a[0].w+inc():null}
 const loads=w=>[...new Set(w.groups.flatMap(g=>g.ex))].filter(x=>!bare(x));
@@ -180,7 +181,7 @@ V.today=()=>{const t=today(),{d,done,hurt,w}=t,on=adds(),m=tomorrow(t),T=DAILY[d
   <h3 style="margin-top:18px">Something feels off?</h3><p class="muted">Add a short session for that area. It goes around once, right after the warm-up.</p><div class="chips">${extras().map(c=>chip(c.id,c.n,mins(once(c.w)))).join('')}</div>${on.map(i=>wk(i)).filter(q=>q?.care).map(q=>`<p class="muted" style="margin-top:12px;font-size:14px"><b>${esc(q.area||q.name)}:</b> ${q.must?`<b>${esc(q.must)}</b> `:''}${esc(q.note||'')}${q.er?` Get emergency care for ${esc(q.er)}. Call a doctor for ${esc(q.dr)}.`:''}</p>`).join('')}</div>
   <div class="sec"><h2>How do you feel?</h2>${hurt?`<p>Lifting is off while your ${hurt==='upper'?'neck, shoulder or arm':'back, hip or leg'} is sore.</p><div class="row" style="margin-top:12px"><button class="main" data-a="settled">It has settled</button></div>`
    :hurtAsk?`<p>Where does it hurt?</p><div class="chips"><button class="chip" data-a="hurt" data-v="lower">Back, hip or leg</button><button class="chip" data-a="hurt" data-v="upper">Neck, shoulder or arm</button><button class="chip" data-a="hurtask">Cancel</button></div>`
-   :`<p class="muted">Skip this if you feel fine.</p><div class="chips">${d.hard||p0()?`<button class="chip" data-a="sore" aria-pressed="${p0()}">Just sore or tired</button>`:''}<button class="chip" data-a="hurtask">A joint hurts</button></div>`}
+   :`<p class="muted">Skip this if you feel fine.</p><div class="chips">${d.hard||p0()||d.key[0]==='b'?`<button class="chip" data-a="sore" aria-pressed="${p0()}">Just sore or tired</button>`:''}<button class="chip" data-a="hurtask">A joint hurts</button></div>`}
   <p class="muted" style="margin-top:16px;font-size:14px">Stop any move that causes sharp pain. ${hurt?'Get emergency care for numbness around your groin, new trouble with your bladder or bowels, or new weakness. ':''}Get medical help before doing neck work if you have dizziness, fainting, trouble walking, or numb or weak arms, or after a neck injury. This is general guidance and does not replace a physical therapist.</p></div></div>`};
 // Gets the voice and first song on the way before Play is pressed.
 let warmed='';const warm=()=>{const t=today(),k=ymd()+t.w.plan+adds();if(k===warmed||!t.w.groups.length)return;warmed=k;fetchVoice(t.w);if(P().music==='app'&&!Music.on){tuneIn();Music.ready(calm(t.w))}};
