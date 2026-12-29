@@ -234,8 +234,11 @@ async function heal(back){if(!ac||healing||document.visibilityState!=='visible')
   }catch{}
   healing=kicking=false;if(document.visibilityState!=='visible')return;
   setDead(!ok);if(ok&&lost)catchUp()}
+// Speech that began since you came back, on this same audio, carries on by itself once the sound runs. Saying it again would stutter.
+let said={},backAt=0;
+const carriesOn=()=>talking&&said.ac===ac&&said.i===run.i&&said.at>=backAt;
 // Says where the workout is now, in place of calls that were lost.
-function catchUp(){if(!run||run.paused||!live())return;const s=list[run.i],left=(run.endAt-Date.now())/1000,n=nextWork(run.i);
+function catchUp(){if(!run||run.paused||!live()||carriesOn())return;const s=list[run.i],left=(run.endAt-Date.now())/1000,n=nextWork(run.i);
   if(s.d-left<3)return announce();if(left<4||beatOf(s))return;
   if(s.k==='work')return say(nameP(s.x),...repsP(s));
   const head=[w$(s.k==='rest'?'Rest. Next up:':'Get ready. First up:',s.k==='rest'?'rest':'ready'),...nextP(n)];say(...(left<15?head:explain(head,n,left)))}
@@ -265,7 +268,7 @@ function unlock(){if(unlocked||P().voice!=='coach'||P().coach==='none')return;un
 // parts: [text, line key?, 1 = leave it out if the coach voice has no recording]. A new call always replaces the one speaking.
 const heard=parts=>parts.filter(([t,k,opt])=>t&&!(opt&&P().voice==='coach'&&!line(k)));
 const secs=parts=>heard(parts).reduce((a,[t,k])=>a+(line(k)?.at[1]??t.length/13)+.1,0);
-async function say(...parts){hush();if(P().coach==='none')return;const me=sayId;setTalking(true);if(!first)await wait(80);first=false;
+async function say(...parts){hush();if(P().coach==='none')return;const me=sayId;said={ac,i:run?.i,at:performance.now()};setTalking(true);if(!first)await wait(80);first=false;
   const q=[];for(const[t,k]of heard(parts)){const u=line(k);if(!u&&q.length&&!q[q.length-1][1])q[q.length-1][0]+=' '+t;else q.push([t,u])}
   for(let i=0;i<q.length;i++){let[t,u]=q[i];if(me!==sayId)return;if(u&&await clip(u,me))continue;if(me!==sayId)return;
     if(u){t=q.slice(i).map(p=>p[0]).join(' ');i=q.length} // a recording would not load, so the device voice says the rest
@@ -413,7 +416,7 @@ function finish(){hush();plan={};planned='';const log=Object.keys(run.log).map(N
 const home=()=>run?.w.plan?'today':'workouts';
 function closeRun(v){endBeat();run=null;Music.stop(3);for(const f in bufs)if(f!=='words')delete bufs[f];saveRun();$('run').hidden=true;$('nav').hidden=$('top').hidden=false;try{lock?.release()}catch{}lock=null;go(v)}
 function pause(){if(run.paused){wakeAudio();unlock();loadVoice(run.w);run.paused=false;lastTick=checked=Date.now();run.endAt=Date.now()+run.remain;playMusic();stayAwake();if(run.remain>=list[run.i].d*1000)announce()}else{run.remain=Math.max(0,run.endAt-Date.now());run.paused=true;hush();endBeat();Music.pause();try{lock?.release()}catch{}}saveRun();paint()}
-const back=()=>{if(document.visibilityState!=='visible')return;heal(true);if(live()){stayAwake();tick()}};
+const back=()=>{if(document.visibilityState!=='visible')return;backAt=performance.now();heal(true);if(live()){stayAwake();tick()}};
 document.addEventListener('visibilitychange',back);addEventListener('pageshow',e=>{if(e.persisted)back()});
 
 /* ---------- input ---------- */
