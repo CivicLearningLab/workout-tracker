@@ -145,14 +145,19 @@ const extras=()=>{const c=workouts().filter(w=>w.care&&!w.must),n={};c.forEach(w
 let add={day:'',on:[]},planned='',hurtAsk=false;
 const adds=()=>{if(add.day!==ymd())add={day:ymd(),on:[]};return add.on};
 const extra=a=>a.map(g=>({...g,extra:1})),once=w=>({...w,groups:w.groups.map(g=>({...g,rounds:g.rounds.slice(0,1)}))}); // body-area sessions go around once when they are added to a day
+// The Core button goes through the ten core sessions in order. Doing any of them, from here or from Workouts, moves it on to the next.
+const TEN=STARTERS.filter(w=>w.cycle).map(w=>w.id),cycle=()=>TEN.map(wk).filter(Boolean),coreOf=s=>s.core||(TEN.includes(s.wid)?s.wid:'');
+const nextCore=()=>{const c=cycle(),l=sessions().find(coreOf);return c[(l?c.findIndex(w=>w.id===coreOf(l))+1:0)%c.length]};
+// What was missed last time that session was done, as something to beat.
+const lastCore=w=>{const s=sessions().find(s=>coreOf(s)===w.id);if(!s)return'';const l=s.log.filter(e=>s.core?e.core:1),sum=k=>l.reduce((a,e)=>a+Math.min(e[k],e.t),0);return sum('reps')<sum('t')?` Last time you got ${sum('reps')} of ${sum('t')} reps. Try to beat that.`:' You finished every rep last time.'};
 function today(){const h=past(),p=P(),hurt=p.hurt||'',on=adds(),done=h.find(e=>ago(e.at,Date.now())===0&&(e.key||e.hard));
   const d=pick(Date.now(),h,hurt,p.sore===ymd()),T=DAILY[d.key],care=on.flatMap(i=>wk(i)?.care?extra(clone(once(wk(i)).groups)):[]),has=k=>!hurt&&on.includes(k);
-  const body=T.groups.filter(g=>!g.end),end=T.groups.filter(g=>g.end),xs=[...(has('core')?extra(DAILY.core):[])],n=sessions().filter(s=>s.plan&&s.plan!=='extra'&&!!s.hard===!!d.hard).length;
+  const body=T.groups.filter(g=>!g.end),end=T.groups.filter(g=>g.end),core=has('core')&&nextCore(),xs=core?extra(clone(core.groups)).map(g=>({...g,core:1})):[],n=sessions().filter(s=>s.plan&&s.plan!=='extra'&&!!s.hard===!!d.hard).length;
   const wu=done||p.warm==='off'?null:d.hard?WARM.lift(T,turn(n)):WARM.easy(d.key,n+Math.floor(n/2),hurt),warm=wu?[wu]:[];
   if(hurt)for(const l of[care,body])l.forEach((g,i)=>l[i]={...g,ex:g.ex.map(x=>x==='pushup'?'wallpush':x)}); // the gentler version while a joint hurts
   const groups=done?[...care,...xs]:[...warm,...care,...body,...(d.hard&&has('more')?extra(T.more):[]),...xs,...end];
   const ramp=d.hard&&!done?rampNow(h):1;
-  return{d,done,hurt,ramp,hard:!!d.hard&&!done,w:{id:'daily',plan:done?'extra':d.key,hard:d.hard&&!done?1:0,ramp,name:done?'Extras':T.name,easy:!d.hard||done?1:0,ready:30,reset:T.reset,groups}}}
+  return{d,done,hurt,ramp,hard:!!d.hard&&!done,w:{id:'daily',...(core?{core:core.id}:{}),plan:done?'extra':d.key,hard:d.hard&&!done?1:0,ramp,name:done?'Extras':T.name,easy:!d.hard||done?1:0,ready:30,reset:T.reset,groups}}}
 const tomorrow=t=>{const h=[{at:Date.now(),key:t.done?'':t.d.key,hard:t.hard},...past()];return pick(Date.now()+DAY,h,t.hurt,false)};
 const kind=k=>({p:'Strength day',e:'Easy day',c:'Calm day'})[k[0]];
 // Weights carry over from last time. They only go up when you say so. After two sessions with every rep done, the app suggests one step more.
@@ -171,7 +176,7 @@ V.today=()=>{const t=today(),{d,done,hurt,w}=t,on=adds(),m=tomorrow(t),T=DAILY[d
   <div class="wrap">${n?`<div class="plan">${w.groups.map((g,i)=>`<div class="${col(i)}"><b>${esc(g.n)}</b><span>${esc([...new Set(g.ex)].map(x=>ex(x).n).join(', '))}</span></div>`).join('')}</div>`:''}
   <p style="margin-top:14px"><b>Tomorrow:</b> ${kind(m.key).toLowerCase()}, ${esc(DAILY[m.key].name.toLowerCase())}</p>
   ${loads(w).length?`<details><summary><b>Weights</b><br><span class="muted">${t.hard?(up.length?`Two good sessions in a row. Try more on: ${esc(up.map(x=>ex(x).n.toLowerCase()).join(', '))}`:lift.length?'Optional. You can also set them during the rests.':'Set from last time. Tap to change.'):'Optional. Keep them light today.'}</span></summary>${t.hard?`<p class="muted" style="margin:0 0 6px">Pick a weight you could lift 2 or 3 more times with good form. That is hard enough to build muscle.</p>`:''}${loads(w).map(x=>loadRow(x,plan[x])).join('')}</details>`:''}
-  <div class="sec"><h2>Add to today</h2>${hurt?'':`<div class="chips">${d.hard&&!done?chip('more','More muscle',minsOf(T.more,60)):''}${chip('core','Core',10)}</div>`}
+  <div class="sec"><h2>Add to today</h2>${hurt?'':`<div class="chips">${d.hard&&!done?chip('more','More muscle',minsOf(T.more,60)):''}${nextCore()?chip('core','Core: '+nextCore().name,minsOf(nextCore().groups,0)):''}</div>${on.includes('core')&&nextCore()?`<p class="muted" style="margin-top:10px;font-size:14px"><b>${esc(nextCore().name)}</b>, core session ${cycle().indexOf(nextCore())+1} of ${cycle().length}. ${esc(nextCore().note)} It is hard on purpose, so you may not finish it yet. Use the easier version when your form slips, and log the reps you really got.${lastCore(nextCore())}</p>`:''}`}
   <h3 style="margin-top:18px">Something feels off?</h3><p class="muted">Add a short session for that area. It goes around once, right after the warm-up.</p><div class="chips">${extras().map(c=>chip(c.id,c.n,mins(once(c.w)))).join('')}</div>${on.map(i=>wk(i)).filter(q=>q?.care).map(q=>`<p class="muted" style="margin-top:12px;font-size:14px"><b>${esc(q.area||q.name)}:</b> ${q.must?`<b>${esc(q.must)}</b> `:''}${esc(q.note||'')}${q.er?` Get emergency care for ${esc(q.er)}. Call a doctor for ${esc(q.dr)}.`:''}</p>`).join('')}</div>
   <div class="sec"><h2>How do you feel?</h2>${hurt?`<p>Lifting is off while your ${hurt==='upper'?'neck, shoulder or arm':'back, hip or leg'} is sore.</p><div class="row" style="margin-top:12px"><button class="main" data-a="settled">It has settled</button></div>`
    :hurtAsk?`<p>Where does it hurt?</p><div class="chips"><button class="chip" data-a="hurt" data-v="lower">Back, hip or leg</button><button class="chip" data-a="hurt" data-v="upper">Neck, shoulder or arm</button><button class="chip" data-a="hurtask">Cancel</button></div>`
@@ -362,6 +367,7 @@ function events(s,was,now){if(beatOf(s))return; // the beat has its own calls
   const x=t=>was>t&&now<=t,n=nextWork(run.i);
   if(s.k==='work'&&P().coach==='full'&&s.d>=20&&x(s.d-cueAt(s))){const c=s.r%Math.max(1,ex(s.x).cues.length);say([cueOf(s),s.x+'.cue'+c])}
   if(s.k==='work'&&ex(s.x).side===1&&x(s.d/2)){snd.swap();say(w$('Switch sides.','swap'))}
+  if(s.k==='work'&&P().coach==='full'&&run.w.groups[s.g].cue2&&ex(s.x).cues.length>1&&x(s.d-(holdPlan(s)[0]?.h<10?35:32)))say([ex(s.x).cues[1],s.x+'.cue1']);
   holdCalls(s,x);
   if(s.k==='reset'&&s.d>=50&&x(35))say(...explain([w$('Thirty seconds. First up:','thirty'),...nextP(n)],n,35));
   // The ten-second call never cuts off an explanation. The last three beeps still play.
@@ -408,10 +414,10 @@ function paint(){const s=list[run.i],n=nextWork(run.i),p=prevWork(run.i),g=run.w
   if(drawn!==run.i||s.k==='work'){drawn=run.i;const l=p>=0&&run.log[p],more=s.k==='reset'?[...new Set(g.ex)].filter(x=>x!==up.x&&!bare(x)):[],also=more.length?`<h3 style="margin-top:18px">Also in ${esc(g.n)}</h3>${more.map(x=>loadRow(x,run.weights[x])).join('')}`:'';
     $('rl').innerHTML=(s.k==='rest'||s.k==='reset')&&l&&!beatOf(list[p])?`<b>Just finished: ${esc(ex(list[p].x).n)}, round ${list[p].r+1}</b><div class="logs">${bare(list[p].x)?'':`<label>Total weight (${P().unit})${stepper('lw:'+p,l.w,'Weight lifted')}</label>`}<label>Reps done${stepper('lr:'+p,l.reps,'Reps done')}</label></div>`+also:s.k==='work'&&n>=0?`<p style="text-align:center;font-weight:600">Then ${list[run.i+1]?.k==='reset'&&!run.w.groups[list[run.i+1].g].ex.every(bare)?'reset your weights':esc(ex(list[n].x).n)}</p>`:'';if(s.k!=='work'&&beatOf(list[n]))$('rl').innerHTML+=nextFeet(n);shown=''}
   [...$('st').children].forEach((e,i)=>e.classList.toggle('on',i<=run.i));weightNow(up.x);fillBoxes();clock();if(dancing(run.w))showFeet()}
-function finish(){hush();plan={};planned='';const log=Object.keys(run.log).map(Number).sort((a,b)=>a-b).map(i=>{const s=list[i],l=run.log[i];return{x:s.x,n:ex(s.x).n,g:run.w.groups[s.g].n,r:s.r,w:l.w,reps:l.reps,t:s.reps}});
+function finish(){hush();plan={};planned='';const log=Object.keys(run.log).map(Number).sort((a,b)=>a-b).map(i=>{const s=list[i],l=run.log[i];return{x:s.x,n:ex(s.x).n,g:run.w.groups[s.g].n,r:s.r,w:l.w,reps:l.reps,t:s.reps,...(run.w.groups[s.g].core?{core:1}:{})}});
   const all=Object.keys(run.log).length===list.filter(counted).length;
   const main=list.map((s,i)=>s.k==='work'&&!run.w.groups[s.g].extra?i:-1).filter(i=>i>=0);
-  if(log.length){const s={id:uid(),at:Date.now(),wid:run.w.id,name:run.w.name,...(run.w.plan?{plan:run.w.plan,did:Math.min(1,main.filter(i=>run.log[i]).length/main.length),...(run.w.hard?{hard:1}:{}),...(run.w.ramp<1?{ramp:run.w.ramp}:{})}:{}),secs:Math.round(run.ms/1000),unit:P().unit,log,note:''};put('sessions',s);doneId=s.id;if(!run.w.plan)sel=s.wid}
+  if(log.length){const s={id:uid(),at:Date.now(),wid:run.w.id,name:run.w.name,...(run.w.plan?{plan:run.w.plan,did:Math.min(1,main.filter(i=>run.log[i]).length/main.length),...(run.w.hard?{hard:1}:{}),...(run.w.ramp<1?{ramp:run.w.ramp}:{})}:{}),...(run.w.core&&log.some(e=>e.core)?{core:run.w.core}:{}),secs:Math.round(run.ms/1000),unit:P().unit,log,note:''};put('sessions',s);doneId=s.id;if(!run.w.plan)sel=s.wid}
   if(all){snd.done();say(w$('Workout complete. Great work.','done'))}
   closeRun(log.length?'done':home())}
 const home=()=>run?.w.plan?'today':'workouts';
