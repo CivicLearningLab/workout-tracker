@@ -149,6 +149,7 @@ function today(){const h=past(),p=P(),hurt=p.hurt||'',on=adds(),done=h.find(e=>a
   const d=pick(Date.now(),h,hurt,p.sore===ymd()),T=DAILY[d.key],care=on.flatMap(i=>wk(i)?.care?extra(clone(once(wk(i)).groups)):[]),has=k=>!hurt&&on.includes(k);
   const body=T.groups.filter(g=>!g.end),end=T.groups.filter(g=>g.end),xs=[...(has('core')?extra(DAILY.core):[])],n=sessions().filter(s=>s.plan&&s.plan!=='extra'&&!!s.hard===!!d.hard).length;
   const wu=done||p.warm==='off'?null:d.hard?WARM.lift(T,turn(n)):WARM.easy(d.key,n+Math.floor(n/2),hurt),warm=wu?[wu]:[];
+  if(hurt)for(const l of[care,body])l.forEach((g,i)=>l[i]={...g,ex:g.ex.map(x=>x==='pushup'?'wallpush':x)}); // the gentler version while a joint hurts
   const groups=done?[...care,...xs]:[...warm,...care,...body,...(d.hard&&has('more')?extra(T.more):[]),...xs,...end];
   const ramp=d.hard&&!done?rampNow(h):1;
   return{d,done,hurt,ramp,hard:!!d.hard&&!done,w:{id:'daily',plan:done?'extra':d.key,hard:d.hard&&!done?1:0,ramp,name:done?'Extras':T.name,easy:!d.hard||done?1:0,ready:30,reset:T.reset,groups}}}
